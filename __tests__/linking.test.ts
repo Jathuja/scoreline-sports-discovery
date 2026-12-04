@@ -1,5 +1,5 @@
 import { getStateFromPath } from '@react-navigation/native';
-import { linking } from '../src/navigation/linking';
+import { linking, parseDeepLinkUrl } from '../src/navigation/linking';
 
 describe('Deep Link Configuration', () => {
   it('includes scoreline:// scheme as prefix', () => {
@@ -77,5 +77,35 @@ describe('Deep Link Configuration', () => {
   it('returns undefined for unrecognized deep link paths', () => {
     const state = getStateFromPath('unknown/999', linking.config);
     expect(state).toBeUndefined();
+  });
+
+  describe('parseDeepLinkUrl', () => {
+    it('parses scoreline:// team, league, and player links', () => {
+      expect(parseDeepLinkUrl('scoreline://team/133604')).toEqual({
+        name: 'TeamDetails',
+        params: { id: '133604' },
+      });
+      expect(parseDeepLinkUrl('scoreline://league/4328')).toEqual({
+        name: 'LeagueDetails',
+        params: { id: '4328' },
+      });
+      expect(parseDeepLinkUrl('scoreline://player/34145361')).toEqual({
+        name: 'PlayerDetails',
+        params: { id: '34145361' },
+      });
+    });
+
+    it('parses https://scoreline.app universal links', () => {
+      expect(parseDeepLinkUrl('https://scoreline.app/team/133604')).toEqual({
+        name: 'TeamDetails',
+        params: { id: '133604' },
+      });
+    });
+
+    it('returns null for invalid, empty, or unknown-scheme URLs', () => {
+      expect(parseDeepLinkUrl('')).toBeNull();
+      expect(parseDeepLinkUrl('scoreline://unknown/999')).toBeNull();
+      expect(parseDeepLinkUrl('https://evil.example/team/133604')).toBeNull();
+    });
   });
 });

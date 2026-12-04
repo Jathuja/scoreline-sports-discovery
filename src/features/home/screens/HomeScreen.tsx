@@ -13,6 +13,8 @@ import { theme, useAppTheme } from '../../../theme';
 import { Typography } from '../../../components/common/Typography';
 import { Button } from '../../../components/common/Button';
 import { ScreenContainer } from '../../../components/common/ScreenContainer';
+import { ErrorView } from '../../../components/feedback/ErrorView';
+import { EmptyStateView } from '../../../components/feedback/EmptyStateView';
 import { useAppDispatch, useAppSelector } from '../../../store';
 import {
   getAllSportsThunk,
@@ -27,7 +29,7 @@ export const HomeScreen: React.FC = () => {
   const rootNavigation = useNavigation<RootStackNavigationProp>();
   const activeTheme = useAppTheme();
   const dispatch = useAppDispatch();
-  const { sports, searchLeagues, isSearching } = useAppSelector(
+  const { sports, searchLeagues, isSearching, searchError } = useAppSelector(
     state => state.discovery,
   );
   const [selectedSport, setSelectedSport] = useState<string | null>(null);
@@ -146,7 +148,22 @@ export const HomeScreen: React.FC = () => {
                   ? `Loading ${selectedSport} leagues...`
                   : `${selectedSport} Leagues (${searchLeagues.length})`}
               </Typography>
-              {!isSearching &&
+              {!isSearching && searchError ? (
+                <ErrorView
+                  testID="home-leagues-error"
+                  title="Could Not Load Leagues"
+                  message={searchError}
+                  onRetry={() => handleSelectSport(selectedSport)}
+                />
+              ) : null}
+              {!isSearching && !searchError && searchLeagues.length === 0 ? (
+                <EmptyStateView
+                  testID="home-leagues-empty"
+                  title="No Leagues Found"
+                  message={`No leagues found for ${selectedSport}.`}
+                />
+              ) : null}
+              {!isSearching && !searchError &&
                 searchLeagues.slice(0, 6).map(league => (
                   <TouchableOpacity
                     key={league.idLeague}

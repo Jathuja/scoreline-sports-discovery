@@ -1,7 +1,7 @@
 # Scoreline – Sports Discovery App
 
-**IN3210 Mobile Applications Development – Assignment 2**
-**Student Index Number: 234089P**
+**IN3210 Mobile Applications Development – Assignment 2**  
+**Student Index Number: 234089P**  
 **Assigned Domain: Sports | Special Feature: Share & Deep Link**
 
 ---
@@ -31,9 +31,7 @@
 
 ## Project Overview
 
-**Scoreline** is a React Native sports discovery application built as part of the IN3210 Mobile Applications Development module. The app allows users to authenticate, discover sports teams, leagues and players powered by **TheSportsDB** public API, save favourites with offline persistence, and share individual sports items via deep links.
-
-The app demonstrates a production-grade mobile architecture using **React Native CLI**, **TypeScript**, **Redux Toolkit**, **React Navigation** and **React Native Keychain** for secure token storage.
+**Scoreline** is a React Native CLI sports discovery application built for the IN3210 Mobile Applications Development module. Users can register and sign in via DummyJSON, explore sports categories, search teams, leagues and players via **TheSportsDB** public API, inspect item details independently by ID, manage offline-persisted favourites, toggle remembered dark mode, and share or open sports items via `scoreline://` deep links.
 
 ---
 
@@ -41,13 +39,13 @@ The app demonstrates a production-grade mobile architecture using **React Native
 
 | Feature | Description |
 |---------|-------------|
-| **Authentication** | Register & login via DummyJSON API; secure JWT stored in Keychain/Keystore |
-| **Sports Discovery** | Browse home categories (Soccer, Basketball, Tennis, Cricket); search teams, leagues and players |
-| **Detail Views** | Full team, league and player detail screens with images, stats and metadata |
-| **Favourites** | Add/remove favourites; persisted across app restarts via AsyncStorage |
-| **Share & Deep Link** | Share individual sports items; `scoreline://` scheme opens the correct detail screen |
-| **Dark Mode** | Remembered dark/light mode toggle; persisted in AsyncStorage |
-| **Profile** | Displays authenticated user info (index: 234089P); sign-out clears session |
+| **Authentication** | Registration and login via DummyJSON (`src/api/authApi.ts`), input validation, hardware Keychain/Keystore token storage (`src/services/keychain.ts`), session restore, and sign-out clearing |
+| **Sports Discovery** | Browse sports categories & leagues on Home (`HomeScreen.tsx`); debounced search across Teams, Leagues, and Players (`SearchScreen.tsx`) |
+| **Detail Views** | Team (`TeamDetailsScreen.tsx`), League (`LeagueDetailsScreen.tsx`), and Player (`PlayerDetailsScreen.tsx`) screens loaded independently by ID, with loading, error+retry, and empty states |
+| **Favourites** | Add/remove favourites with duplicate prevention, cold-start hydration in `RootNavigator.tsx`, and offline persistence in `AsyncStorage` (`@scoreline/favourites`) |
+| **Share & Deep Link** | Native share sheet (`src/services/share.ts`) generating `scoreline://team/:id`, `scoreline://league/:id`, and `scoreline://player/:id` links; handles warm start, cold start, and deferred navigation after login |
+| **Dark Mode (Bonus)** | Remembered light/dark theme toggle in `ProfileScreen.tsx`, backed by `ThemeContext.tsx`, `appSlice.ts`, and `AsyncStorage` (`@scoreline/theme`) |
+| **Profile** | Displays authenticated user details, Keychain status, index number (`234089P`), theme switch, and sign-out |
 
 ---
 
@@ -55,51 +53,33 @@ The app demonstrates a production-grade mobile architecture using **React Native
 
 | Category | Technology |
 |----------|-----------|
-| Framework | React Native CLI 0.76 |
-| Language | TypeScript |
-| Navigation | React Navigation 7 (Native Stack + Bottom Tabs) |
-| State Management | Redux Toolkit (slices + thunks) |
-| API Layer | Axios + RTK Query pattern |
+| Framework | React Native CLI `0.76.6` (`react` `18.3.1`) |
+| Language | TypeScript `5.0.4` |
+| Navigation | React Navigation 7 (`@react-navigation/native`, `@react-navigation/native-stack`, `@react-navigation/bottom-tabs`) |
+| State Management | Redux Toolkit `2.5.0` (slices + `createAsyncThunk`) + `react-redux` |
+| HTTP Client | Axios (`authApiClient` & `sportsApiClient`) |
 | Authentication API | DummyJSON (`https://dummyjson.com`) |
 | Sports API | TheSportsDB (`https://www.thesportsdb.com/api/v1/json/123`) |
-| Secure Storage | React Native Keychain (iOS Keychain / Android Keystore) |
-| Persistence | AsyncStorage (favourites + theme preference) |
-| Icons | React Native Vector Icons (Feather) |
-| Testing | Jest + React Native Testing Library |
-| Linting | ESLint + Prettier |
-| CI/CD | GitHub Actions |
-| Containerisation | Docker |
+| Secure Token Storage | `react-native-keychain` `11.0.0` (iOS Keychain / Android Keystore) |
+| Local Persistence | `@react-native-async-storage/async-storage` `2.1.2` (favourites & theme mode) |
+| Icons | `react-native-vector-icons/Feather` `10.2.0` |
+| Testing | Jest `29.6.3` + `@testing-library/react-native` `12.8.1` |
+| Linting & Types | ESLint `8.57.0` + Prettier `2.8.8` + `tsc --noEmit` |
+| CI/CD | GitHub Actions (`.github/workflows/ci.yml`) |
+| Containerisation | Docker (`node:22-alpine` in `Dockerfile` & `docker-compose.yml`) |
 
 ---
 
 ## Architecture Overview
 
-```
-scoreline-sports-discovery/
-├── src/
-│   ├── features/           # Feature-based modules (auth, home, search, details, favourites, profile)
-│   ├── navigation/         # Root, Auth, Main, Tab navigators
-│   ├── store/              # Redux store + slices (appSlice, authSlice, discoverySlice, favouritesSlice)
-│   ├── services/           # API clients (sportsApi, authApi, shareService, storage)
-│   ├── components/         # Shared UI components (common/, feedback/)
-│   ├── theme/              # Centralized tokens: colors, typography, spacing, ThemeContext
-│   └── types/              # TypeScript type definitions
-├── __tests__/              # Jest test suites (26 suites, 184 tests)
-├── android/                # Android native project
-├── ios/                    # iOS native project
-├── .github/workflows/      # GitHub Actions CI
-├── Dockerfile              # Docker test runner
-└── docker-compose.yml      # Docker Compose configuration
-```
-
-The architecture follows a **feature-based folder structure**. Each feature owns its screens, components and logic. Shared infrastructure (navigation, store, services, theme, common components) lives at the top level of `src/`.
+Scoreline uses a **feature-based folder structure** under `src/features/`, paired with shared top-level infrastructure (`api/`, `components/`, `config/`, `navigation/`, `services/`, `store/`, `theme/`, `types/`, `utils/`).
 
 ```mermaid
 graph TD
-    A[App Entry] --> B[RootNavigator]
-    B --> C{Auth State}
-    C -->|Unauthenticated| D[AuthNavigator]
-    C -->|Authenticated| E[MainNavigator]
+    A[App.tsx - Redux Provider & SafeAreaProvider] --> B[RootNavigator]
+    B --> C{isAuthenticated?}
+    C -->|false| D[AuthNavigator]
+    C -->|true| E[MainNavigator]
     D --> F[LoginScreen]
     D --> G[RegisterScreen]
     E --> H[TabNavigator]
@@ -107,128 +87,114 @@ graph TD
     H --> J[SearchScreen]
     H --> K[FavouritesScreen]
     H --> L[ProfileScreen]
-    I --> M[TeamDetailsScreen]
-    I --> N[LeagueDetailsScreen]
-    I --> O[PlayerDetailsScreen]
-    J --> M
-    J --> N
-    J --> O
+    E --> M[TeamDetailsScreen]
+    E --> N[LeagueDetailsScreen]
+    E --> O[PlayerDetailsScreen]
 ```
 
 ---
 
 ## Navigation Architecture
 
-Scoreline uses a **three-layer navigation system**:
+Navigation is structured across four modules in `src/navigation/`:
 
-1. **RootNavigator** – Top-level navigator that switches between Auth and Main flows based on Redux auth state.
-2. **AuthNavigator** – Native stack containing `Login` and `Register` screens.
-3. **MainNavigator** – Hosts the tab bar.
-4. **TabNavigator** – Bottom tabs: Home | Search | Favourites | Profile.
-5. **Detail screens** – Pushed onto the Main stack from Home, Search or Favourites; each receives only an **item ID** (not the full object) as a typed route parameter.
+1. **`RootNavigator.tsx`** – Dispatches `loadThemeThunk()` and `restoreSessionThunk()` on startup, hydrates `loadFavouritesThunk()` once authenticated, switches between `AuthNavigator` and `MainNavigator`, and defers incoming deep links while logged out until authentication succeeds.
+2. **`AuthNavigator.tsx`** – Native stack containing `Login` and `Register`.
+3. **`MainNavigator.tsx`** – Native stack hosting `Main` (`TabNavigator`) plus detail routes `TeamDetails`, `LeagueDetails`, and `PlayerDetails`, each typed to receive `{ id: string; name?: string }` rather than full entity objects (`src/navigation/types.ts`).
+4. **`TabNavigator.tsx`** – Four bottom tabs with Feather icons: `HomeTab` (`Discover`), `SearchTab` (`Search`), `FavouritesTab` (`Favourites`), and `ProfileTab` (`Profile`).
 
-**Deep linking** is configured via the `linking` config in `RootNavigator`:
+**Deep linking** (`src/navigation/linking.ts`) configures:
 
 ```
-scoreline://team/:teamId
-scoreline://league/:leagueId
-scoreline://player/:playerId
+scoreline://team/:id
+scoreline://league/:id
+scoreline://player/:id
+https://scoreline.app/team/:id
+https://scoreline.app/league/:id
+https://scoreline.app/player/:id
 ```
 
-Both iOS (`Info.plist` CFBundleURLTypes) and Android (`AndroidManifest.xml` intent-filter) are configured for the `scoreline://` custom scheme.
+Custom URL scheme handling is configured natively in [AndroidManifest.xml](android/app/src/main/AndroidManifest.xml) (`<data android:scheme="scoreline" />`) and [Info.plist](ios/ScorelineApp/Info.plist) (`CFBundleURLSchemes` = `scoreline`).
 
 ---
 
 ## State Management
 
-Redux Toolkit is used throughout. The store contains four slices:
+Redux Toolkit (`src/store/index.ts`, `src/store/rootReducer.ts`) manages four domain slices:
 
-### `appSlice`
-- Manages global UI state: `themeMode` (`light` | `dark`), `isHydrated` flag.
-- Async thunks: `loadThemeThunk` (reads from AsyncStorage on startup), `saveThemeModeThunk` (persists theme changes).
+### 1. `appSlice` (`src/store/slices/appSlice.ts`)
+- State: `isInitialized`, `themeMode` (`'light' | 'dark' | 'system'`), `isOnline`.
+- Thunks: `loadThemeThunk`, `saveThemeModeThunk` (backed by `src/services/storage.ts`).
 
-### `authSlice`
-- Manages auth state: `token`, `user`, `isLoading`, `error`, `isHydrated`.
+### 2. `authSlice` (`src/features/auth/slices/authSlice.ts`)
+- State: `user`, `isAuthenticated`, `isLoading`, `error`, `isRestoringSession`.
 - Thunks: `loginThunk`, `registerThunk`, `restoreSessionThunk`, `logoutThunk`.
-- Token stored in **React Native Keychain** (iOS Secure Enclave / Android Keystore).
-- Session restored on app launch from Keychain.
+- Tokens (`accessToken`, `refreshToken`, `username`) are persisted strictly via `src/services/keychain.ts` and cleared on logout via `clearAuthTokens()`.
 
-### `discoverySlice`
-- Manages sports data: `teams`, `leagues`, `players`, search results, loading/error states per entity type.
-- Thunks: `searchTeams`, `searchLeagues`, `searchPlayers`, `fetchTeamById`, `fetchLeagueById`, `fetchPlayerById`.
-- API: TheSportsDB v1 (`/api/v1/json/123/...`).
+### 3. `discoverySlice` (`src/features/discovery/slices/discoverySlice.ts`)
+- State: `sports`, `searchTeams`, `searchLeagues`, `searchPlayers`, `selectedTeam`, `selectedLeague`, `selectedPlayer`, `leagueTeams`, `teamPlayers`, `isSearching`, `isLoadingDetails`, `searchError`, `detailsError`.
+- Thunks: `searchTeamsThunk`, `searchLeaguesThunk`, `searchPlayersThunk`, `getTeamDetailsThunk`, `getLeagueDetailsThunk`, `getPlayerDetailsThunk`, `getAllSportsThunk`, `getLeagueTeamsThunk`, `getTeamPlayersThunk`.
 
-### `favouritesSlice`
-- Manages the favourites list: `SportItem[]`.
-- Actions: `addFavourite`, `removeFavourite`.
-- Thunks: `loadFavouritesThunk`, `saveFavouritesThunk`.
-- Persisted to AsyncStorage (`@scoreline/favourites` key).
-
-### Why Redux Toolkit over Context API?
-
-RTK provides predictable state updates (Immer-powered reducers), co-located async logic (thunks), and excellent DevTools support. It scales far better than multiple Context providers for cross-feature state like auth, theme and favourites that need to be accessed from many components simultaneously.
+### 4. `favouritesSlice` (`src/features/favourites/slices/favouritesSlice.ts`)
+- State: `items: FavouriteItem[]`, `isLoaded`, `isLoading`, `error`.
+- Thunks: `loadFavouritesThunk`, `saveFavouriteThunk`, `removeFavouriteThunk`, `toggleFavouriteThunk`.
+- Actions: `addFavourite`, `removeFavourite`, `setFavourites`, `toggleFavourite`.
+- Persists to `AsyncStorage` under `@scoreline/favourites` (`src/services/storage.ts`). If toggled before initial load completes, `resolveCurrentItems` hydrates stored items first so existing favourites are never overwritten.
 
 ---
 
 ## Authentication
 
-Authentication uses the **DummyJSON** public REST API:
+Implemented in `src/api/authApi.ts`, `src/features/auth/slices/authSlice.ts`, `src/services/keychain.ts`, `LoginScreen.tsx`, and `RegisterScreen.tsx`:
 
-- **Register**: `POST https://dummyjson.com/users/add`
-- **Login**: `POST https://dummyjson.com/auth/login`
-
-On successful login the JWT `token` is stored in **React Native Keychain** using `setGenericPassword`. On subsequent app launches `restoreSessionThunk` reads from Keychain and validates the token before showing the main app. Logout calls `resetGenericPassword` to clear Keychain, then resets Redux auth state.
+- **Login**: `POST https://dummyjson.com/auth/login` (`loginApi`). Demo credentials (`emilys` / `emilyspass`) are supported with an offline fallback when DummyJSON is unreachable.
+- **Registration**: `POST https://dummyjson.com/users/add` (`registerApi`), with client-side validation for required fields, username length, email format, and password length.
+- **Session Restoration**: `restoreSessionThunk` reads tokens from `react-native-keychain` (`getAuthTokens()`) and validates via `GET /auth/me` (`getCurrentUserApi`), with offline fallback if cached credentials exist.
+- **Logout**: `logoutThunk` invokes `clearAuthTokens()` (`Keychain.resetGenericPassword`) and resets Redux auth state.
 
 ---
 
 ## API Integration
 
-**TheSportsDB** (free tier, API key `123`) provides all sports data:
+Sports discovery uses `src/api/sportsApi.ts` (`sportsApiClient` pointing to `ENV.API_BASE_URL`, defaulting to `https://www.thesportsdb.com/api/v1/json/123`):
 
-| Endpoint | Purpose |
-|----------|---------|
-| `/searchteams.php?t={query}` | Search teams by name |
-| `/search_all_leagues.php?s={query}` | Search leagues by sport |
-| `/searchplayers.php?p={query}` | Search players by name |
-| `/lookupteam.php?id={teamId}` | Load individual team details |
-| `/lookupleague.php?id={leagueId}` | Load individual league details |
-| `/lookupplayer.php?id={playerId}` | Load individual player details |
+| Function | Endpoint | Purpose |
+|---|---|---|
+| `searchTeamsApi` | `/searchteams.php?t={query}` | Search teams by name |
+| `searchLeaguesApi` | `/search_all_leagues.php?s={query}` (fallback `/all_leagues.php`) | Search leagues by sport or name |
+| `searchPlayersApi` | `/searchplayers.php?p={query}` | Search players by name |
+| `getTeamDetailsApi` | `/lookupteam.php?id={id}` | Fetch individual team details by ID |
+| `getLeagueDetailsApi` | `/lookupleague.php?id={id}` | Fetch individual league details by ID |
+| `getPlayerDetailsApi` | `/lookupplayer.php?id={id}` | Fetch individual player details by ID |
+| `getAllSportsApi` | `/all_sports.php` | List sports categories on Home |
+| `getLeagueTeamsApi` | `/lookup_all_teams.php?id={leagueId}` | List teams in a league |
+| `getTeamPlayersApi` | `/lookup_all_players.php?id={teamId}` | List players in a team roster |
 
-All API calls go through `src/services/sportsApi.ts` (Axios instance). Screens handle **loading**, **error** (with retry) and **empty** states using the shared `LoadingView`, `ErrorView` and `EmptyStateView` components.
+Every screen handles loading, error with retry, and empty states using `LoadingView`, `ErrorView`, and `EmptyStateView`.
 
 ---
 
 ## Share & Deep Link
 
-### Sharing a Sports Item
+### Sharing (`src/services/share.ts`)
 
-From any detail screen (Team / League / Player), the **Share** button invokes `shareItem()` from `src/services/shareService.ts`:
+`shareTeam(id, name)`, `shareLeague(id, name)`, and `sharePlayer(id, name)` invoke React Native's `Share.share(...)` with a deep link URL (`scoreline://team/${id}`, `scoreline://league/${id}`, `scoreline://player/${id}`).
 
-```typescript
-shareItem({ type: 'team', id: team.idTeam, name: team.strTeam });
-// Generates: "Check out Arsenal on Scoreline! scoreline://team/133604"
-```
+### Receiving Deep Links (`src/navigation/linking.ts` & `src/navigation/RootNavigator.tsx`)
 
-This opens the native OS share sheet (iOS: `UIActivityViewController`, Android: Intent chooser).
+- **App already running (warm start)**: React Navigation's `linking` listener navigates directly to `TeamDetails`, `LeagueDetails`, or `PlayerDetails` with `{ id }`.
+- **Cold start (authenticated)**: `RootNavigator` restores the Keychain session first, mounts `MainNavigator` with `linking` enabled, and React Navigation resolves the initial URL to the target details screen.
+- **Received while logged out**: `linking` is disabled while `AuthNavigator` is active so authentication is never bypassed; `parseDeepLinkUrl(url)` queues the destination in `RootNavigator`, and navigates there automatically once the user logs in.
 
-### Receiving a Deep Link
-
-When a `scoreline://` link is opened:
-
-1. **App already running**: `Linking.addEventListener('url', handleUrl)` fires. The navigator immediately pushes the correct details screen.
-2. **Cold start**: `Linking.getInitialURL()` returns the URL; `RootNavigator` uses the React Navigation `linking` config to parse the path and navigate directly.
-
-### Testing Deep Links on Android (ADB)
+### Testing Deep Links via ADB / Simulator
 
 ```bash
-adb shell am start -W -a android.intent.action.VIEW \
-  -d "scoreline://team/133604" \
-  com.scorelineapp
-```
+# Android Emulator / Device
+adb shell am start -W -a android.intent.action.VIEW -d "scoreline://team/133604" com.scorelineapp
+adb shell am start -W -a android.intent.action.VIEW -d "scoreline://league/4328" com.scorelineapp
+adb shell am start -W -a android.intent.action.VIEW -d "scoreline://player/34145361" com.scorelineapp
 
-### iOS Simulation
-
-```bash
+# iOS Simulator
 xcrun simctl openurl booted "scoreline://team/133604"
 ```
 
@@ -236,18 +202,15 @@ xcrun simctl openurl booted "scoreline://team/133604"
 
 ## UI/UX & Theming
 
-All design tokens are centralized in `src/theme/`:
+Centralized design tokens live in `src/theme/`:
 
-- **`colors.ts`** – Primary palette, semantic colors (background, card, text, border, error, success).
-- **`typography.ts`** – Font sizes (xs → 4xl), font weights, line heights.
-- **`spacing.ts`** – 4-pt grid spacing scale (xs=4, sm=8, md=16, lg=24, xl=32, xxl=48).
-- **`ThemeContext.tsx`** – `ThemeProvider` and `useAppTheme()` hook that returns the active `AppTheme`.
+- `colors.ts` – `colors.light` and `colors.dark` (`ColorPalette`)
+- `typography.ts` – Font sizes (`xs`–`xxxl`), weights, line heights
+- `spacing.ts` – Spacing scale (`xxs`–`xxxl`)
+- `layout.ts` – `touchTargets` (`minHeight: 48`, `minWidth: 48`), `borderRadius`, `hitSlop`
+- `ThemeContext.tsx` – `ThemeProvider`, `lightTheme`, `darkTheme`, `useAppTheme()`
 
-**Dark mode** is a remembered preference: the toggle in ProfileScreen dispatches `saveThemeModeThunk`, which persists to AsyncStorage and updates the `ThemeProvider`. On next launch, `loadThemeThunk` restores the user's choice.
-
-**Icons**: All icons use `react-native-vector-icons/Feather` for a consistent, lightweight icon set throughout the app.
-
-**Touch targets**: All interactive elements meet the minimum 44 pt (iOS) / 48 dp (Android) touch target requirement.
+All icons across tabs, buttons, inputs, cards, detail screens, and feedback views use `react-native-vector-icons/Feather`.
 
 ---
 
@@ -255,122 +218,65 @@ All design tokens are centralized in `src/theme/`:
 
 ### Prerequisites
 
-- Node.js 18+
-- React Native CLI (`npm install -g @react-native/cli`)
-- Xcode 15+ (iOS) or Android Studio (Android)
-- Ruby (for CocoaPods – iOS)
-- Docker Desktop (for Docker test runner)
+- Node.js `>= 18` (Docker & CI run Node 22)
+- Android Studio + Android SDK (for Android builds/emulator)
+- Xcode + CocoaPods / Ruby (for iOS builds)
+- Docker Desktop (for containerized CI parity checks)
 
-### Clone & Install
+### Install Dependencies
 
 ```bash
 git clone https://github.com/Jathuja/scoreline-sports-discovery.git
 cd scoreline-sports-discovery
-npm install
+cp .env.example .env
+npm install --legacy-peer-deps
 ```
 
-### iOS Setup
+### iOS CocoaPods Setup
 
 ```bash
 cd ios && bundle exec pod install && cd ..
 ```
 
-### Android Setup
-
-No additional setup needed beyond Android Studio with API 34+ SDK installed and an emulator or physical device connected.
-
 ---
 
 ## Running the App
 
-### Start Metro Bundler
-
 ```bash
+# Start Metro bundler (default port 8081, or pass --port 8088 if 8081 is occupied)
 npm start
-```
 
-### iOS
-
-```bash
-npm run ios
-# or: npx react-native run-ios --simulator="iPhone 15"
-```
-
-### Android
-
-```bash
+# Run on Android emulator / device
 npm run android
-# or: npx react-native run-android
+
+# Run on iOS simulator
+npm run ios
 ```
 
 ---
 
 ## Docker
 
-The Docker setup runs the full quality gate (lint + typecheck + Jest) in a reproducible environment.
-
-### Build the image
+`Dockerfile` uses `node:22-alpine` (`npm install --legacy-peer-deps`) to verify ESLint, TypeScript, and Jest in a clean environment (`docker-compose.yml` defines `test`, `lint`, and `typecheck` services). Native Android/iOS builds require the host environment.
 
 ```bash
 docker build -t scoreline-test .
+docker run --rm scoreline-test sh -c "npm run lint && npm run typecheck && npm test -- --ci --maxWorkers=2"
 ```
-
-### Run lint, typecheck and tests
-
-```bash
-docker run --rm scoreline-test sh -c \
-  "npm run lint && npm run typecheck && npm test -- --ci --maxWorkers=2"
-```
-
-### Docker Compose
-
-```bash
-docker-compose run --rm test
-```
-
-The `Dockerfile` uses a Node 18 Alpine base, installs all npm dependencies (including dev dependencies), and runs quality checks. No React Native native build happens in Docker; native builds require the host macOS/Android environment.
 
 ---
 
 ## Testing
 
-### Run all tests
-
 ```bash
-npm test
-```
-
-### Watch mode
-
-```bash
-npm run test:watch
-```
-
-### Coverage report
-
-```bash
+npm run lint
+npm run typecheck
+npm test -- --ci --maxWorkers=2
 npm run test:coverage
 ```
 
-### Results
-
-| Metric | Value |
-|--------|-------|
-| Test suites | 26 |
-| Total tests | 184 |
-| All passing | ✅ Yes |
-
-**Test areas covered:**
-- Authentication (login, register, logout, session restore, Keychain storage)
-- Navigation types and route parameters
-- Sports API (success, empty, error, invalid IDs)
-- Favourites slice (add, remove, duplicates, persistence)
-- Share service (team/league/player links, shareItem)
-- Deep link path resolution (linking config → correct screens)
-- AsyncStorage storage service (theme, favourites read/write)
-- UI components (Button, Input, FeedbackViews, all detail screens)
-- Theme (token values, ThemeContext)
-- Redux store structure
+- **Automated Test Results**: **27 test suites / 197 tests passed** (ESLint `0` errors, TypeScript `0` errors).
+- Suites cover authentication (`authApi`, `authSlice`, `keychain`, `LoginScreen`, `RegisterScreen`), navigation & deep linking (`navigationTypes`, `linking`, `RootNavigator`, `App`), sports API & discovery (`sportsApi`, `discoverySlice`, `HomeScreen`, `SearchScreen`, `TeamDetailsScreen`, `LeagueDetailsScreen`, `PlayerDetailsScreen`), favourites & persistence (`favouritesSlice`, `FavouritesScreen`, `storage`), UI & theme (`Button`, `Input`, `FeedbackViews`, `ProfileScreen`, `theme`, `store`, `env`), and sharing (`share`).
 
 ---
 
@@ -378,166 +284,138 @@ npm run test:coverage
 
 ```
 src/
+├── api/
+│   ├── authApi.ts
+│   ├── sportsApi.ts
+│   └── index.ts
 ├── components/
 │   ├── common/
-│   │   ├── Button.tsx          # Feather icon support, theme-aware
-│   │   ├── Input.tsx           # Eye-toggle, theme-aware
-│   │   ├── Typography.tsx      # Semantic text variants
-│   │   └── ScreenContainer.tsx # Safe area wrapper
-│   └── feedback/
-│       ├── LoadingView.tsx     # Spinner + message
-│       ├── ErrorView.tsx       # Feather alert-circle + retry
-│       └── EmptyStateView.tsx  # Feather inbox icon + message
+│   │   ├── Button.tsx
+│   │   ├── Input.tsx
+│   │   ├── ScreenContainer.tsx
+│   │   └── Typography.tsx
+│   ├── feedback/
+│   │   ├── EmptyStateView.tsx
+│   │   ├── ErrorView.tsx
+│   │   └── LoadingView.tsx
+│   └── index.ts
+├── config/
+│   └── env.ts
 ├── features/
 │   ├── auth/
-│   │   └── screens/
-│   │       ├── LoginScreen.tsx
-│   │       └── RegisterScreen.tsx
+│   │   ├── screens/{LoginScreen.tsx, RegisterScreen.tsx}
+│   │   ├── slices/authSlice.ts
+│   │   └── types/index.ts
+│   ├── details/
+│   │   ├── components/DetailsShared.tsx
+│   │   └── screens/{TeamDetailsScreen.tsx, LeagueDetailsScreen.tsx, PlayerDetailsScreen.tsx}
+│   ├── discovery/
+│   │   ├── slices/discoverySlice.ts
+│   │   └── types/index.ts
+│   ├── favourites/
+│   │   ├── screens/FavouritesScreen.tsx
+│   │   └── slices/favouritesSlice.ts
 │   ├── home/
 │   │   └── screens/HomeScreen.tsx
-│   ├── search/
-│   │   └── screens/SearchScreen.tsx
-│   ├── details/
-│   │   ├── components/DetailsShared.tsx  # DetailsActionBar, DetailsInfoRow, DeepLinkBanner
-│   │   └── screens/
-│   │       ├── TeamDetailsScreen.tsx
-│   │       ├── LeagueDetailsScreen.tsx
-│   │       └── PlayerDetailsScreen.tsx
-│   ├── favourites/
-│   │   └── screens/FavouritesScreen.tsx
-│   └── profile/
-│       └── screens/ProfileScreen.tsx
+│   ├── profile/
+│   │   └── screens/ProfileScreen.tsx
+│   └── search/
+│       └── screens/SearchScreen.tsx
 ├── navigation/
-│   ├── RootNavigator.tsx
 │   ├── AuthNavigator.tsx
 │   ├── MainNavigator.tsx
-│   └── TabNavigator.tsx
-├── services/
-│   ├── sportsApi.ts
-│   ├── authApi.ts
-│   ├── shareService.ts
-│   └── storage.ts
-├── store/
-│   ├── index.ts
-│   └── slices/
-│       ├── appSlice.ts
-│       ├── authSlice.ts
-│       ├── discoverySlice.ts
-│       └── favouritesSlice.ts
-├── theme/
-│   ├── colors.ts
-│   ├── typography.ts
-│   ├── spacing.ts
-│   ├── ThemeContext.tsx
+│   ├── RootNavigator.tsx
+│   ├── TabNavigator.tsx
+│   ├── linking.ts
+│   ├── types.ts
 │   └── index.ts
-└── types/
-    └── navigation.ts
+├── services/
+│   ├── keychain.ts
+│   ├── share.ts
+│   ├── storage.ts
+│   └── index.ts
+├── store/
+│   ├── slices/appSlice.ts
+│   ├── rootReducer.ts
+│   └── index.ts
+├── theme/
+│   ├── ThemeContext.tsx
+│   ├── colors.ts
+│   ├── layout.ts
+│   ├── spacing.ts
+│   ├── typography.ts
+│   └── index.ts
+├── types/
+│   └── common.ts
+└── utils/
+    └── responsive.ts
 ```
 
 ---
 
 ## Screenshots
 
-Screenshots taken from Android Emulator (Pixel 7 API 35):
+Captured from the running Android Emulator (`Pixel_10_Pro`):
 
-| Screen | File |
-|--------|------|
-| App launch / splash | `docs/screenshots/f4_launch.png` |
-| Login screen | `docs/screenshots/f4_after_auth.png` |
-| Home screen | `docs/screenshots/f4_home.png` |
-| Home – Soccer category | `docs/screenshots/f4_home2.png` |
-| Search screen | `docs/screenshots/f4_search.png` |
-| Search – Arsenal results | `docs/screenshots/f4_search_arsenal.png` |
-| Team details | `docs/screenshots/f4_team_live.png` |
-| Favourite added | `docs/screenshots/f4_fav_tapped.png` |
-| Favourites tab | `docs/screenshots/f4_fav_screen.png` |
-| Share sheet | `docs/screenshots/f4_share_sheet.png` |
-| Deep link navigation | `docs/screenshots/f4_deeplink.png` |
+| Screen | Screenshot |
+|---|---|
+| Login screen | [`docs/screenshots/01_login.png`](docs/screenshots/01_login.png) |
+| Registration screen | [`docs/screenshots/02_register.png`](docs/screenshots/02_register.png) |
+| Home Discover screen | [`docs/screenshots/03_home.png`](docs/screenshots/03_home.png) |
+| Home – Soccer leagues | [`docs/screenshots/04_home_leagues.png`](docs/screenshots/04_home_leagues.png) |
+| Search – Teams (`Arsenal`) | [`docs/screenshots/05_search_teams.png`](docs/screenshots/05_search_teams.png) |
+| Search – Leagues (`Premier`) | [`docs/screenshots/05b_search_leagues.png`](docs/screenshots/05b_search_leagues.png) |
+| Search – Players (`Messi`) | [`docs/screenshots/06_search_players.png`](docs/screenshots/06_search_players.png) |
+| Player Details (`Lionel Messi`) | [`docs/screenshots/07_player_details.png`](docs/screenshots/07_player_details.png) |
+| Team Details (`Arsenal`) | [`docs/screenshots/08_team_details.png`](docs/screenshots/08_team_details.png) |
+| Native Android Share Sheet | [`docs/screenshots/09_share_sheet.png`](docs/screenshots/09_share_sheet.png) |
+| League Details (`English Premier League`) | [`docs/screenshots/10_league_details.png`](docs/screenshots/10_league_details.png) |
+| Favourites Tab | [`docs/screenshots/11_favourites.png`](docs/screenshots/11_favourites.png) |
+| Profile (Light Mode) | [`docs/screenshots/12_profile_light.png`](docs/screenshots/12_profile_light.png) |
+| Profile (Dark Mode enabled) | [`docs/screenshots/13_dark_mode.png`](docs/screenshots/13_dark_mode.png) |
+| Team Details (Dark Mode + Saved after restart) | [`docs/screenshots/14_team_dark_saved.png`](docs/screenshots/14_team_dark_saved.png) |
+| Cold-start Deep Link (`scoreline://team/133604`) | [`docs/screenshots/15_deeplink_team.png`](docs/screenshots/15_deeplink_team.png) |
 
 ---
 
 ## Key Decisions
 
-### 1. React Native Keychain over AsyncStorage for Auth Tokens
+### 1. React Native Keychain Instead of AsyncStorage for Auth Tokens
+**Decision**: Persist authentication credentials using `react-native-keychain` (`src/services/keychain.ts`) while restricting `AsyncStorage` (`src/services/storage.ts`) to non-sensitive favourites and theme preferences.  
+**Rationale**: `AsyncStorage` stores unencrypted plaintext on disk, whereas Keychain/Keystore uses OS-backed secure storage.  
+**Trade-off**: Requires native linking and mocking in Jest (`jest.setup.js`), in exchange for proper credential protection.
 
-**Decision**: JWT tokens are stored in React Native Keychain (iOS Keychain / Android Keystore) rather than AsyncStorage.
+### 2. Redux Toolkit Domain Slices with `createAsyncThunk` Over RTK Query
+**Decision**: Use Axios clients (`src/api/authApi.ts`, `src/api/sportsApi.ts`) paired with domain slices (`authSlice`, `discoverySlice`, `favouritesSlice`, `appSlice`).  
+**Rationale**: TheSportsDB endpoints use inconsistent payload keys (`teams`, `countries`, `leagues`, `player`, `players`, or `null`). Custom normalization in `sportsApi.ts` and explicit per-slice state (`isSearching`, `isLoadingDetails`, `searchError`, `detailsError`) keep error handling and cold-start favourites hydration straightforward.  
+**Trade-off**: Explicit thunks require manual loading/error flags compared to RTK Query auto-caching.
 
-**Rationale**: AsyncStorage is unencrypted plain-text storage on the device filesystem. JWT tokens contain authentication credentials and must be protected. React Native Keychain uses the OS-level secure enclave (iOS) and hardware-backed Keystore (Android) which encrypt data at rest and require biometric or PIN authentication to access.
+### 3. ID-Only Detail Route Parameters & Deferred Authenticated Deep Linking
+**Decision**: Pass only `{ id, name? }` to `TeamDetails`, `LeagueDetails`, and `PlayerDetails` (`src/navigation/types.ts`), and defer deep links received while logged out via `parseDeepLinkUrl` in `RootNavigator.tsx` when `AuthNavigator` is active.  
+**Rationale**: ID-only params allow both in-app navigation and external `scoreline://<type>/:id` links to hydrate full details independently from `sportsApi.ts`, while deferring logged-out links preserves authentication boundaries without triggering unhandled navigator warnings.  
+**Trade-off**: Requires a lightweight URL parser (`parseDeepLinkUrl`) alongside React Navigation's `linking` config.
 
-**Trade-off**: Slightly more complex API and requires native setup (auto-linked), but the security benefit for auth tokens is non-negotiable. User preferences (theme) and non-sensitive data (favourites) stay in AsyncStorage as appropriate.
-
----
-
-### 2. Redux Toolkit Slices with Thunks over RTK Query
-
-**Decision**: API calls use Redux thunks (`createAsyncThunk`) within domain slices rather than RTK Query's `createApi`.
-
-**Rationale**: TheSportsDB API returns inconsistent response shapes across endpoints (sometimes `teams`, sometimes `players`, sometimes null) requiring custom response normalization. RTK Query's auto-generated hooks assume well-typed, predictable REST responses. Thunks allow fine-grained control over loading/error state per entity type (team vs league vs player) and custom retry logic within the same unified `discoverySlice`.
-
-**Trade-off**: Manual cache management vs RTK Query's automatic caching. For this app's search-then-view pattern (fetch-once, display, navigate away), simple in-slice state is sufficient and more transparent.
-
----
-
-### 3. Feature-Based Folder Structure over Screen-Type Grouping
-
-**Decision**: Code is organized by feature domain (`auth/`, `home/`, `search/`, `details/`, `favourites/`, `profile/`) rather than by file type (`screens/`, `components/`, `hooks/`).
-
-**Rationale**: Feature-based structure co-locates everything needed to understand or modify a feature. When working on authentication, all relevant screens, local components, and logic are in `src/features/auth/`. This scales better as the app grows – adding a new feature means adding one new folder rather than modifying many existing folders. It also maps cleanly to our branching strategy where each `feature/<name>` branch corresponds directly to a `src/features/<name>` folder.
-
-**Trade-off**: Shared components that don't belong to one feature (Button, LoadingView, theme tokens) live at the top level of `src/`, which is a well-established convention for truly shared infrastructure.
-
----
-
-### 4. ThemeContext + Redux Hybrid for Dark Mode
-
-**Decision**: Dark mode uses both a React Context (`ThemeContext`) for passing the active theme object to components, and Redux (`appSlice`) for persisting the theme preference.
-
-**Rationale**: Theme tokens (colors, typography, spacing) are component-level concerns best served by React Context (zero Redux overhead per style lookup). However, persistence and restoration of the user's chosen mode is an app-level concern that fits naturally in Redux (same pattern as auth session restore). `loadThemeThunk` reads from AsyncStorage at startup and dispatches `setThemeMode`, which `ThemeProvider` observes via `useSelector`.
+### 4. ThemeContext + Redux + AsyncStorage Hybrid for Remembered Dark Mode
+**Decision**: Persist `themeMode` in `appSlice` / `AsyncStorage` and expose the resolved `AppTheme` via `ThemeContext` (`useAppTheme()` defaults safely to `lightTheme`).  
+**Rationale**: Avoids needing every UI test to manually wrap components in a custom theme provider while supporting seamless runtime theme switching and persistence across app restarts.
 
 ---
 
 ## Assignment Compliance Checklist
 
-| Requirement | Marks | Status |
-|-------------|-------|--------|
-| A. Authentication (Registration, Login, Validation, DummyJSON, User Info, Keychain, Logout) | 15 | ✅ PASS |
-| B. Navigation (Auth flow, Bottom Tabs, Stack, Typed params, ID-only details) | 10 | ✅ PASS |
-| C. API Integration (Public API, Cards, Images, Loading, Error+Retry, Empty, Independent detail fetch) | 15 | ✅ PASS |
-| D. State Management (Redux Toolkit, Thunks, Add/Remove Favourites, Favourites Tab, Persistence) | 15 | ✅ PASS |
-| E. Share & Deep Link (Share items, item-specific links, link opens correct screen, cold-start, running app) | 10 | ✅ PASS |
-| F. UI/UX (Theme tokens, Consistent colors/spacing/typography, Feather icons, Responsive, 44pt targets) | 10 | ✅ PASS |
-| G. Code Quality (TypeScript, Feature-based structure, ESLint passes, ≥3 meaningful tests) | 15 | ✅ PASS (184 tests) |
-| H. Git & Docs (Public repo, Meaningful commits, README, Setup, Screenshots, Architecture, State, 3 Key Decisions) | 5 | ✅ PASS |
-| I. Demo Video | 5 | 🎬 Record separately |
-| **Bonus: Remembered Dark Mode** | +bonus | ✅ IMPLEMENTED |
-| **Bonus: Feather Icons throughout** | +bonus | ✅ IMPLEMENTED |
-
-**Total mandatory marks available: 95** (5 marks from demo video excluded from automated verification)
+| Requirement | Status |
+|---|---|
+| A. Authentication (Register, Login, Validation, DummyJSON, Profile info, Keychain, Logout) | ✅ PASS |
+| B. Navigation (Auth/Main flow, Bottom tabs, Stack details, Typed params, ID-only detail routes) | ✅ PASS |
+| C. API Integration (TheSportsDB, Cards, Images, Loading, Error+Retry, Empty, Independent detail fetch) | ✅ PASS |
+| D. State Management & Persistence (Redux Toolkit, Thunks, Add/Remove/Dedup Favourites, Offline persistence) | ✅ PASS |
+| E. Share & Deep Link (Share items, Item-specific links, Running + Cold-start + Logged-out deferred handling) | ✅ PASS |
+| F. UI/UX (Centralized tokens, Feather icons throughout, Responsive layouts, 48dp touch targets) | ✅ PASS |
+| G. Code Quality (TypeScript strict, Feature-based architecture, ESLint 0 errors, 197 Jest tests) | ✅ PASS |
+| H. Git & Documentation (Public repo, Feature-branch `--no-ff` history, README, AI_USAGE, 16 screenshots) | ✅ PASS |
+| I. Demo Video (max 3 min) | 🎬 Pending recording by student |
+| **Bonus**: Remembered Dark Mode + Feather Icons + Extensive RNTL Test Suite | ✅ PASS |
 
 ---
 
-## Demo Video Script (Guidance)
-
-**Target: ~3 minutes total**
-
-**Minute 1 – App Demo (~60 seconds)**
-1. Show app cold launch, session restore → main screen
-2. Demonstrate Home screen sports categories
-3. Search "Arsenal" → open Team Details
-4. Add to Favourites → switch to Favourites tab → verify persistence (force stop + reopen)
-5. Open Share → show share sheet → paste link
-6. Use ADB/simctl deep link command → show correct screen opens
-7. Toggle dark mode in Profile tab → show remembered theme
-
-**Minutes 2-3 – Code Walkthrough (~2 minutes)**
-1. Folder structure overview (feature-based)
-2. Redux store: `authSlice` (Keychain), `discoverySlice` (TheSportsDB), `favouritesSlice` (AsyncStorage)
-3. Navigation: `RootNavigator` (auth switch), `TabNavigator`, deep link `linking` config
-4. `shareService.ts` and `scoreline://` scheme
-5. `ThemeContext.tsx` + `appSlice` hybrid
-6. Test suite: 26 suites / 184 tests
-7. GitHub Actions CI workflow
-
----
-
-*Scoreline – Sports Discovery App | 234089P | IN3210 Assignment 2*
+*Scoreline – Sports Discovery App | Index: 234089P | IN3210 Assignment 2*

@@ -34,16 +34,33 @@ export const loadFavouritesThunk = createAsyncThunk(
   },
 );
 
+const resolveCurrentItems = async (
+  state: { favourites: FavouritesState },
+): Promise<FavouriteItem[]> => {
+  if (state.favourites.isLoaded) {
+    return state.favourites.items;
+  }
+  const persisted = (await loadFavourites()) ?? [];
+  const merged = [...persisted];
+  for (const item of state.favourites.items) {
+    if (!merged.some(existing => existing.id === item.id)) {
+      merged.push(item);
+    }
+  }
+  return merged;
+};
+
 export const saveFavouriteThunk = createAsyncThunk(
   'favourites/save',
   async (item: FavouriteItem, { getState, rejectWithValue }) => {
     try {
       const state = getState() as { favourites: FavouritesState };
-      const existing = state.favourites.items.find(f => f.id === item.id);
+      const currentItems = await resolveCurrentItems(state);
+      const existing = currentItems.find(f => f.id === item.id);
       if (existing) {
-        return state.favourites.items;
+        return currentItems;
       }
-      const updated = [...state.favourites.items, item];
+      const updated = [...currentItems, item];
       await saveFavourites(updated);
       return updated;
     } catch (error) {
@@ -57,7 +74,8 @@ export const removeFavouriteThunk = createAsyncThunk(
   async (id: string, { getState, rejectWithValue }) => {
     try {
       const state = getState() as { favourites: FavouritesState };
-      const updated = state.favourites.items.filter(f => f.id !== id);
+      const currentItems = await resolveCurrentItems(state);
+      const updated = currentItems.filter(f => f.id !== id);
       await saveFavourites(updated);
       return updated;
     } catch (error) {
@@ -71,13 +89,11 @@ export const toggleFavouriteThunk = createAsyncThunk(
   async (item: FavouriteItem, { getState, rejectWithValue }) => {
     try {
       const state = getState() as { favourites: FavouritesState };
-      const exists = state.favourites.items.some(f => f.id === item.id);
-      let updated: FavouriteItem[];
-      if (exists) {
-        updated = state.favourites.items.filter(f => f.id !== item.id);
-      } else {
-        updated = [...state.favourites.items, item];
-      }
+      const currentItems = await resolveCurrentItems(state);
+      const exists = currentItems.some(f => f.id === item.id);
+      const updated = exists
+        ? currentItems.filter(f => f.id !== item.id)
+        : [...currentItems, item];
       await saveFavourites(updated);
       return updated;
     } catch (error) {
@@ -136,6 +152,7 @@ const favouritesSlice = createSlice({
         saveFavouriteThunk.fulfilled,
         (state, action: PayloadAction<FavouriteItem[]>) => {
           state.items = action.payload;
+          state.isLoaded = true;
         },
       )
       .addCase(saveFavouriteThunk.rejected, (state, action) => {
@@ -147,6 +164,7 @@ const favouritesSlice = createSlice({
         removeFavouriteThunk.fulfilled,
         (state, action: PayloadAction<FavouriteItem[]>) => {
           state.items = action.payload;
+          state.isLoaded = true;
         },
       )
       .addCase(removeFavouriteThunk.rejected, (state, action) => {
@@ -158,6 +176,7 @@ const favouritesSlice = createSlice({
         toggleFavouriteThunk.fulfilled,
         (state, action: PayloadAction<FavouriteItem[]>) => {
           state.items = action.payload;
+          state.isLoaded = true;
         },
       )
       .addCase(toggleFavouriteThunk.rejected, (state, action) => {

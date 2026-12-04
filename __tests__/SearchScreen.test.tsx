@@ -105,4 +105,18 @@ describe('SearchScreen', () => {
     const { getByTestId } = renderScreen();
     expect(getByTestId('search-screen')).toBeTruthy();
   });
+
+  it('clears pending debounce timer on unmount without dispatching search', () => {
+    jest.useFakeTimers();
+    const { searchTeamsThunk } = require('../src/features/discovery/slices/discoverySlice');
+    (searchTeamsThunk as jest.Mock).mockClear();
+
+    const { getByTestId, unmount } = renderScreen();
+    fireEvent.changeText(getByTestId('search-input'), 'Arsenal');
+    unmount();
+
+    jest.advanceTimersByTime(1000);
+    expect(searchTeamsThunk).not.toHaveBeenCalled();
+    jest.useRealTimers();
+  });
 });

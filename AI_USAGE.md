@@ -1,161 +1,90 @@
 # AI Usage Disclosure
 
-**Project**: Scoreline – Sports Discovery App
-**Module**: IN3210 Mobile Applications Development – Assignment 2
+**Project**: Scoreline – Sports Discovery App  
+**Module**: IN3210 Mobile Applications Development – Assignment 2  
 **Student Index Number**: 234089P
 
 ---
 
 ## Overview
 
-This document discloses the use of AI-assisted tools during the development of the Scoreline project, in compliance with the module's AI usage policy.
+This document discloses how AI assistance was used during development of Scoreline in accordance with the module policy. Every AI suggestion was reviewed, modified where needed, and verified via automated tests and live emulator runs.
 
 ---
 
 ## AI Tools Used
 
-| Tool | Version / Provider | Purpose |
-|------|-------------------|---------|
-| **Google Antigravity** (Gemini 2.5 Pro) | Gemini / Google DeepMind | Architecture consultation, boilerplate scaffolding, test generation assistance, debugging assistance |
+| Tool | Purpose |
+|------|---------|
+| **Google Antigravity** | Scaffolding assistance, TypeScript/Redux patterns, Jest test setup, debugging support |
 
 ---
 
-## How AI Was Used
+## Examples of AI Usage & Human Corrections
 
-### 1. Project Scaffolding and Architecture Design
+### 1. Project Scaffolding and Feature-Based Folder Structure
 
-**What AI helped with**: Initial folder structure decisions, Redux slice boilerplate, navigation configuration skeleton.
+**What AI helped with**: Suggested a standard React Native feature-based structure separating `features/` from shared `components/`, `store/`, `navigation/`, `services/`, and `theme/`.
 
-**Example prompt given**:
-> "I'm building a React Native CLI app with TypeScript, Redux Toolkit, React Navigation (native stack + bottom tabs), and TheSportsDB API. What is a good feature-based folder structure?"
-
-**AI output (paraphrased)**:
-> Suggested `src/features/`, `src/components/`, `src/store/`, `src/services/`, `src/navigation/`, `src/theme/` with feature subfolders.
-
-**How I used it**: Adopted the suggested structure as the base. Adjusted to include `src/features/details/components/` for shared detail-screen components (DetailsShared), which was not part of the AI's original suggestion.
+**Adjustment I made**: Placed API clients separately under `src/api/` (`authApi.ts`, `sportsApi.ts`), kept `src/features/details/components/DetailsShared.tsx` co-located with detail screens, and moved domain slices (`authSlice`, `discoverySlice`, `favouritesSlice`) into their respective feature directories while keeping `appSlice` in `src/store/slices/`.
 
 ---
 
-### 2. Redux Thunk Boilerplate
+### 2. Redux Auth Thunks & Secure Token Storage
 
-**What AI helped with**: Generating the `createAsyncThunk` pattern for `loginThunk` and `restoreSessionThunk`.
+**What AI helped with**: Generated an initial `createAsyncThunk` outline for `loginThunk` returning DummyJSON API data directly into Redux state.
 
-**Example of AI-generated code (simplified)**:
-```typescript
-export const loginThunk = createAsyncThunk(
-  'auth/login',
-  async (credentials: LoginCredentials) => {
-    const response = await authApi.login(credentials);
-    return response.data;
-  }
-);
-```
+**Problem identified**: The generated thunk kept tokens only in Redux in-memory state, which would lose sessions on restart and violate the secure storage requirement.
 
-**Problem I identified**: The AI-generated thunk did not include Keychain storage of the token. The returned token was only placed in Redux state, meaning it would be lost on app restart.
-
-**Correction I made**:
-```typescript
-export const loginThunk = createAsyncThunk(
-  'auth/login',
-  async (credentials: LoginCredentials, { rejectWithValue }) => {
-    try {
-      const response = await authApi.login(credentials);
-      const { token, ...user } = response.data;
-      // AI missed this – token must be stored in Keychain, not just Redux
-      await Keychain.setGenericPassword('scoreline_user', token);
-      return { token, user };
-    } catch (error) {
-      return rejectWithValue(error.message);
-    }
-  }
-);
-```
-
-**Why**: Redux state is in-memory and lost on restart. The assignment requires secure token storage using Keychain/Keystore. The AI did not account for the persistence requirement.
+**Correction implemented** (`src/features/auth/slices/authSlice.ts` & `src/services/keychain.ts`): Updated `loginThunk` to persist `accessToken` and `refreshToken` via `saveAuthTokens()` (wrapping `Keychain.setGenericPassword`), implemented `restoreSessionThunk` to restore sessions via `getAuthTokens()` and `getCurrentUserApi()`, and added `clearAuthTokens()` on `logoutThunk`.
 
 ---
 
-### 3. Jest Test Boilerplate
+### 3. TheSportsDB API Key & Rate-Limit Handling
 
-**What AI helped with**: Generating test file structure and common mock patterns for React Navigation, Redux store, AsyncStorage and React Native Keychain.
+**What AI helped with**: Initial endpoint overview for TheSportsDB search and lookup endpoints.
 
-**Example of AI-generated mock (from jest.setup.js)**:
-```javascript
-jest.mock('@react-native-async-storage/async-storage', () =>
-  require('@react-native-async-storage/async-storage/jest/async-storage-mock')
-);
-```
+**Problem identified**: The AI example referenced legacy key `3`, which failed with HTTP `403` on certain endpoints during live Android testing.
 
-**How I used it**: Used as a starting template. Added additional mocks for `react-native-keychain`, `react-native-vector-icons` and custom navigation context mocks that the AI did not include.
+**Correction implemented** (`src/config/env.ts` & `.env.example`): Switched `API_BASE_URL` to `https://www.thesportsdb.com/api/v1/json/123` and added fallback filtering in `searchLeaguesApi` (`/all_leagues.php`) when `/search_all_leagues.php` returns empty.
 
 ---
 
-### 4. TheSportsDB API Response Parsing
+### 4. Deep Link Configuration & Logged-Out Deferred Navigation
 
-**What AI helped with**: Understanding the response shape of TheSportsDB API endpoints.
+**What AI helped with**: Generated an initial flat `linking` snippet mapping `TeamDetails: 'team/:teamId'`.
 
-**Problem I encountered**: AI suggested using the `3` API key (the documented free tier key). During development this returned HTTP 403 on some endpoints and 429 (rate limiting) on others.
+**Problems identified**:
+1. Typed routes in `src/navigation/types.ts` use `id` (`team/:id`, `league/:id`, `player/:id`) and nest the bottom tabs inside `Main`.
+2. Leaving React Navigation `linking` unconditionally enabled while `AuthNavigator` was active caused an unhandled `NAVIGATE` console error when a `scoreline://` link arrived while logged out, and dropped the destination after sign-in.
 
-**How I resolved it**: Through direct API testing I discovered that API key `123` is the correct stable free-tier key for TheSportsDB. This was not reflected in the AI's output and required manual investigation.
-
----
-
-### 5. Deep Link Configuration
-
-**What AI helped with**: Generating the React Navigation `linking` configuration structure for `scoreline://` scheme.
-
-**AI-generated output**:
-```typescript
-const linking = {
-  prefixes: ['scoreline://'],
-  config: {
-    screens: {
-      TeamDetails: 'team/:teamId',
-    }
-  }
-};
-```
-
-**What I had to extend**: The AI generated only a flat structure. The actual app has a nested navigator (Root → Main → Detail screens), requiring the config to reflect the navigator hierarchy with nested `screens` objects. I rewrote the linking config to match the actual nested navigation structure.
+**Correction implemented** (`src/navigation/linking.ts` & `src/navigation/RootNavigator.tsx`): Corrected paths to `team/:id`, `league/:id`, and `player/:id`, added `parseDeepLinkUrl()`, disabled React Navigation's `linking` prop while logged out, and queued incoming logged-out URLs in `RootNavigator` until authentication completes.
 
 ---
 
-### 6. Dark Mode ThemeContext
+### 5. Cold-Start Favourites Hydration Protection
 
-**What AI helped with**: Initial `React.createContext` pattern for the theme system.
+**What AI helped with**: Initial `toggleFavouriteThunk` snippet reading directly from Redux `state.favourites.items`.
 
-**Problem I identified**: The AI-generated context did not handle the case where `useAppTheme()` is called outside a `ThemeProvider` (e.g., in isolated Jest tests that render a single component). This caused `TypeError: Cannot read properties of undefined (reading 'colors')` in multiple test files.
+**Problem identified**: Because `FavouritesScreen` only loaded stored items when that tab focused, opening a detail screen via Home Quick Jump or a deep link after a cold restart left `state.favourites.items` empty (`isLoaded === false`), risking overwriting previously saved favourites in `AsyncStorage`.
 
-**Correction I made**: Added a fallback default value to the context and to the `useAppTheme` hook:
-```typescript
-const ThemeContext = React.createContext<AppTheme>(lightTheme); // default = lightTheme
-
-export const useAppTheme = (): AppTheme => {
-  return useContext(ThemeContext) ?? lightTheme; // safe fallback
-};
-```
-
-This ensures components work in test environments without wrapping in `ThemeProvider`, while still picking up the correct theme in the real app via `ThemeProvider`.
+**Correction implemented** (`src/features/favourites/slices/favouritesSlice.ts` & `src/navigation/RootNavigator.tsx`): Dispatched `loadFavouritesThunk()` upon authentication in `RootNavigator` and added `resolveCurrentItems()` in `favouritesSlice.ts` to hydrate persisted favourites before adding/removing/toggling if `!isLoaded`.
 
 ---
 
-## Summary of AI Contributions vs My Contributions
+### 6. Dark Mode ThemeContext & Safe Test Fallback
 
-| Area | AI Contribution | My Contribution |
-|------|----------------|-----------------|
-| Folder structure | Suggested base structure | Adapted and extended with details/components, finalized |
-| Redux thunks | Boilerplate pattern | Added Keychain storage, error handling, session restore logic |
-| Navigation config | Basic single-level config | Rewrote for nested navigator hierarchy + deep link paths |
-| Jest tests | Mock setup patterns | Wrote all test assertions, edge cases, auth/nav/API/slice tests |
-| API key | Suggested key `3` | Discovered key `123` through manual testing |
-| ThemeContext | Basic context pattern | Added safe fallback for test environments, Redux+AsyncStorage integration |
-| Secure storage | Not mentioned | Independently identified Keychain requirement from assignment spec |
+**What AI helped with**: Basic `ThemeContext` provider pattern.
+
+**Problem identified**: Isolated component tests rendered outside `ThemeProvider` failed with `undefined` theme access.
+
+**Correction implemented** (`src/theme/ThemeContext.tsx`): Provided `lightTheme` as the context default and fallback in `useAppTheme()` while driving runtime theme updates from `appSlice` (`@scoreline/theme`).
 
 ---
 
 ## Ethical Statement
 
-All AI outputs were reviewed, understood and tested before inclusion. AI was used as a development accelerator, not as a replacement for understanding. All architectural decisions, corrections to AI mistakes, and final implementations are my own work.
+All code, tests, architectural choices, and fixes were reviewed, tested locally (`npm run lint`, `npm run typecheck`, `npm test`), verified in Docker, and validated on the Android emulator.
 
 ---
 
