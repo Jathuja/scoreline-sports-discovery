@@ -129,4 +129,15 @@ describe('TeamDetailsScreen', () => {
     expect(getByTestId('team-roster-card')).toBeTruthy();
     expect(getByText('Bukayo Saka')).toBeTruthy();
   });
+
+  it('shows empty state with retry when selectedTeam is null and not loading', () => {
+    const { getByTestId, getByText } = renderScreen({
+      selectedTeam: null,
+      isLoadingDetails: false,
+      detailsError: null,
+    });
+    expect(getByTestId('team-details-empty')).toBeTruthy();
+    expect(getByText('Team Not Found')).toBeTruthy();
+    expect(getByTestId('team-details-empty-action-button')).toBeTruthy();
+  });
 });

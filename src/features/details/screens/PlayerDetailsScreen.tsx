@@ -15,7 +15,7 @@ import {
 import { toggleFavouriteThunk } from '../../favourites/slices/favouritesSlice';
 import { sharePlayer } from '../../../services/share';
 import { theme, useAppTheme } from '../../../theme';
-import { LoadingView, ErrorView } from '../../../components';
+import { LoadingView, ErrorView, EmptyStateView } from '../../../components';
 import { RootStackParamList } from '../../../navigation/types';
 import {
   DetailsActionBar,
@@ -37,12 +37,16 @@ export const PlayerDetailsScreen: React.FC = () => {
   const { id, name } = route.params;
   const isFavourite = favourites.some(f => f.id === id);
 
-  useEffect(() => {
+  const loadDetails = useCallback(() => {
     dispatch(getPlayerDetailsThunk(id));
+  }, [dispatch, id]);
+
+  useEffect(() => {
+    loadDetails();
     return () => {
       dispatch(clearSelectedPlayer());
     };
-  }, [dispatch, id]);
+  }, [dispatch, loadDetails]);
 
   const handleShare = useCallback(async () => {
     try {
@@ -71,12 +75,20 @@ export const PlayerDetailsScreen: React.FC = () => {
       <ErrorView
         testID="player-details-error"
         message={detailsError}
-        onRetry={() => dispatch(getPlayerDetailsThunk(id))}
+        onRetry={loadDetails}
       />
     );
   }
   if (!selectedPlayer) {
-    return <LoadingView testID="player-details-empty" />;
+    return (
+      <EmptyStateView
+        testID="player-details-empty"
+        title="Player Not Found"
+        message="No details are available for this player."
+        actionText="Retry"
+        onAction={loadDetails}
+      />
+    );
   }
 
   const player = selectedPlayer;

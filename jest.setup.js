@@ -47,7 +47,7 @@ jest.mock('@react-navigation/native', () => {
   const actual = jest.requireActual('@react-navigation/native');
   return {
     ...actual,
-    NavigationContainer: ({ children }) => children,
+    NavigationContainer: require('react').forwardRef(({ children }, _ref) => children),
     useNavigation: () => ({
       navigate: jest.fn(),
       goBack: jest.fn(),

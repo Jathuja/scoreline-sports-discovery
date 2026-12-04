@@ -112,4 +112,20 @@ describe('PlayerDetailsScreen', () => {
     );
     expect(getByTestId('player-thumb-placeholder')).toBeTruthy();
   });
+
+  it('shows empty state when selectedPlayer is null and not loading', () => {
+    const { getByTestId, getByText } = render(
+      <Provider
+        store={makeStore({
+          selectedPlayer: null,
+          isLoadingDetails: false,
+          detailsError: null,
+        })}
+      >
+        <PlayerDetailsScreen />
+      </Provider>,
+    );
+    expect(getByTestId('player-details-empty')).toBeTruthy();
+    expect(getByText('Player Not Found')).toBeTruthy();
+  });
 });

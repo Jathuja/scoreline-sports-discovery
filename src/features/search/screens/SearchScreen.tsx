@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   StyleSheet,
@@ -67,6 +67,14 @@ export const SearchScreen: React.FC = () => {
   const [query, setQuery] = useState('');
   const [activeTab, setActiveTab] = useState<SearchTab>('teams');
   const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (debounceTimer.current) {
+        clearTimeout(debounceTimer.current);
+      }
+    };
+  }, []);
 
   const runSearch = useCallback(
     (text: string, tab: SearchTab = activeTab) => {

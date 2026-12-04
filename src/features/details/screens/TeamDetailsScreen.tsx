@@ -19,7 +19,7 @@ import {
 import { toggleFavouriteThunk } from '../../favourites/slices/favouritesSlice';
 import { shareTeam } from '../../../services/share';
 import { theme, useAppTheme } from '../../../theme';
-import { LoadingView, ErrorView } from '../../../components';
+import { LoadingView, ErrorView, EmptyStateView } from '../../../components';
 import { RootStackParamList } from '../../../navigation/types';
 import {
   DetailsActionBar,
@@ -42,13 +42,17 @@ export const TeamDetailsScreen: React.FC = () => {
   const { id, name } = route.params;
   const isFavourite = favourites.some(f => f.id === id);
 
-  useEffect(() => {
+  const loadDetails = useCallback(() => {
     dispatch(getTeamDetailsThunk(id));
     dispatch(getTeamPlayersThunk(id));
+  }, [dispatch, id]);
+
+  useEffect(() => {
+    loadDetails();
     return () => {
       dispatch(clearSelectedTeam());
     };
-  }, [dispatch, id]);
+  }, [dispatch, loadDetails]);
 
   const handleShare = useCallback(async () => {
     try {
@@ -78,13 +82,21 @@ export const TeamDetailsScreen: React.FC = () => {
       <ErrorView
         testID="team-details-error"
         message={detailsError}
-        onRetry={() => dispatch(getTeamDetailsThunk(id))}
+        onRetry={loadDetails}
       />
     );
   }
 
   if (!selectedTeam) {
-    return <LoadingView testID="team-details-empty" />;
+    return (
+      <EmptyStateView
+        testID="team-details-empty"
+        title="Team Not Found"
+        message="No details are available for this team."
+        actionText="Retry"
+        onAction={loadDetails}
+      />
+    );
   }
 
   const team = selectedTeam;

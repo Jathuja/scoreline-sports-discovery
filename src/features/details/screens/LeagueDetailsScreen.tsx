@@ -19,7 +19,7 @@ import {
 import { toggleFavouriteThunk } from '../../favourites/slices/favouritesSlice';
 import { shareLeague } from '../../../services/share';
 import { theme, useAppTheme } from '../../../theme';
-import { LoadingView, ErrorView } from '../../../components';
+import { LoadingView, ErrorView, EmptyStateView } from '../../../components';
 import { RootStackParamList } from '../../../navigation/types';
 import {
   DetailsActionBar,
@@ -42,13 +42,17 @@ export const LeagueDetailsScreen: React.FC = () => {
   const { id, name } = route.params;
   const isFavourite = favourites.some(f => f.id === id);
 
-  useEffect(() => {
+  const loadDetails = useCallback(() => {
     dispatch(getLeagueDetailsThunk(id));
     dispatch(getLeagueTeamsThunk(id));
+  }, [dispatch, id]);
+
+  useEffect(() => {
+    loadDetails();
     return () => {
       dispatch(clearSelectedLeague());
     };
-  }, [dispatch, id]);
+  }, [dispatch, loadDetails]);
 
   const handleShare = useCallback(async () => {
     try {
@@ -77,12 +81,20 @@ export const LeagueDetailsScreen: React.FC = () => {
       <ErrorView
         testID="league-details-error"
         message={detailsError}
-        onRetry={() => dispatch(getLeagueDetailsThunk(id))}
+        onRetry={loadDetails}
       />
     );
   }
   if (!selectedLeague) {
-    return <LoadingView testID="league-details-empty" />;
+    return (
+      <EmptyStateView
+        testID="league-details-empty"
+        title="League Not Found"
+        message="No details are available for this league."
+        actionText="Retry"
+        onAction={loadDetails}
+      />
+    );
   }
 
   const league = selectedLeague;

@@ -127,5 +127,31 @@ describe('favouritesSlice', () => {
       await store.dispatch(toggleFavouriteThunk(item1));
       expect(store.getState().favourites.items).toHaveLength(0);
     });
+
+    it('hydrates persisted favourites before toggling on cold start to avoid overwrite', async () => {
+      loadFavourites.mockResolvedValueOnce([item1]);
+      saveFavourites.mockResolvedValue(undefined);
+
+      // Simulate cold start: isLoaded is still false and state.items is empty
+      expect(store.getState().favourites.isLoaded).toBe(false);
+      await store.dispatch(toggleFavouriteThunk(item2));
+
+      expect(loadFavourites).toHaveBeenCalledTimes(1);
+      expect(saveFavourites).toHaveBeenCalledWith([item1, item2]);
+      expect(store.getState().favourites.items).toEqual([item1, item2]);
+      expect(store.getState().favourites.isLoaded).toBe(true);
+    });
+  });
+
+  describe('saveFavouriteThunk cold-start hydration', () => {
+    it('preserves persisted favourites when saving before initial load', async () => {
+      loadFavourites.mockResolvedValueOnce([item1]);
+      saveFavourites.mockResolvedValue(undefined);
+
+      await store.dispatch(saveFavouriteThunk(item2));
+
+      expect(saveFavourites).toHaveBeenCalledWith([item1, item2]);
+      expect(store.getState().favourites.items).toEqual([item1, item2]);
+    });
   });
 });

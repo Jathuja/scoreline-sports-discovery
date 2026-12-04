@@ -126,4 +126,20 @@ describe('LeagueDetailsScreen', () => {
     expect(getByTestId('league-teams-card')).toBeTruthy();
     expect(getByText('Arsenal')).toBeTruthy();
   });
+
+  it('shows empty state when selectedLeague is null and not loading', () => {
+    const { getByTestId, getByText } = render(
+      <Provider
+        store={makeStore({
+          selectedLeague: null,
+          isLoadingDetails: false,
+          detailsError: null,
+        })}
+      >
+        <LeagueDetailsScreen />
+      </Provider>,
+    );
+    expect(getByTestId('league-details-empty')).toBeTruthy();
+    expect(getByText('League Not Found')).toBeTruthy();
+  });
 });
