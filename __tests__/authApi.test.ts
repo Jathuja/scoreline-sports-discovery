@@ -24,7 +24,63 @@ describe('DummyJSON Auth API Client', () => {
     jest.clearAllMocks();
   });
 
-  it('should execute login POST request to /auth/login', async () => {
+  it('should resolve email to username and execute login POST request to /auth/login', async () => {
+    const mockFilterResponse = {
+      data: {
+        users: [
+          {
+            id: 1,
+            username: 'emilys',
+            email: 'emily.johnson@x.dummyjson.com',
+            firstName: 'Emily',
+            lastName: 'Johnson',
+          },
+        ],
+      },
+    };
+    const mockLoginResponse = {
+      data: {
+        id: 1,
+        username: 'emilys',
+        email: 'emily.johnson@x.dummyjson.com',
+        firstName: 'Emily',
+        lastName: 'Johnson',
+        accessToken: 'mock_access_token',
+      },
+    };
+    (authApiClient.get as jest.Mock).mockResolvedValueOnce(mockFilterResponse);
+    (authApiClient.post as jest.Mock).mockResolvedValueOnce(mockLoginResponse);
+
+    const result = await loginApi({
+      email: 'Emily.Johnson@x.dummyjson.com',
+      password: 'emilyspass',
+    });
+
+    expect(authApiClient.get).toHaveBeenCalledWith(
+      '/users/filter?key=email&value=emily.johnson%40x.dummyjson.com',
+    );
+    expect(authApiClient.post).toHaveBeenCalledWith('/auth/login', {
+      username: 'emilys',
+      password: 'emilyspass',
+    });
+    expect(result.username).toBe('emilys');
+    expect(result.accessToken).toBe('mock_access_token');
+  });
+
+  it('should reject login when email does not resolve to any user', async () => {
+    (authApiClient.get as jest.Mock)
+      .mockResolvedValueOnce({ data: { users: [] } })
+      .mockResolvedValueOnce({ data: { users: [] } });
+
+    await expect(
+      loginApi({ email: 'unknown@example.com', password: 'password123' }),
+    ).rejects.toThrow(
+      'Invalid email or password. Please check your credentials and try again.',
+    );
+    expect(authApiClient.post).not.toHaveBeenCalled();
+  });
+
+  it('should execute login POST request directly when username is provided', async () => {
     const mockResponse = {
       data: {
         id: 1,

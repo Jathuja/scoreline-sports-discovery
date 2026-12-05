@@ -89,24 +89,22 @@ describe('Redux Toolkit Auth Slice & Thunks', () => {
     expect(authState.error).toContain('Invalid username or password');
   });
 
-  it('should fallback to offline demo user when loginApi fails for demo credentials', async () => {
+  it('should reject loginThunk without fake offline bypass when API fails', async () => {
     (authApi.loginApi as jest.Mock).mockRejectedValueOnce(new Error('Network Error'));
-    (keychain.saveAuthTokens as jest.Mock).mockResolvedValueOnce(true);
 
     const store = setupStore();
-    await store.dispatch(loginThunk({ username: ' emilys ', password: 'emilyspass' }));
+    await store.dispatch(
+      loginThunk({ email: 'emily.johnson@x.dummyjson.com', password: 'wrong' }),
+    );
 
     const authState = store.getState().auth;
-    expect(authState.isAuthenticated).toBe(true);
-    expect(authState.user?.username).toBe('emilys');
-    expect(keychain.saveAuthTokens).toHaveBeenCalledWith(
-      'mock-demo-jwt-token-emilys',
-      'mock-refresh-token',
-      'emilys',
-    );
+    expect(authState.isAuthenticated).toBe(false);
+    expect(authState.user).toBeNull();
+    expect(authState.error).toContain('Network Error');
+    expect(keychain.saveAuthTokens).not.toHaveBeenCalled();
   });
 
-  it('should handle registerThunk fulfilled', async () => {
+  it('should handle registerThunk fulfilled without authenticating user', async () => {
     const mockCreatedUser = {
       id: 105,
       username: 'newbie',
@@ -117,7 +115,7 @@ describe('Redux Toolkit Auth Slice & Thunks', () => {
     (authApi.registerApi as jest.Mock).mockResolvedValueOnce(mockCreatedUser);
 
     const store = setupStore();
-    await store.dispatch(
+    const action = await store.dispatch(
       registerThunk({
         firstName: 'New',
         lastName: 'User',
@@ -128,9 +126,33 @@ describe('Redux Toolkit Auth Slice & Thunks', () => {
     );
 
     const authState = store.getState().auth;
-    expect(authState.user?.id).toBe(105);
+    expect(registerThunk.fulfilled.match(action)).toBe(true);
+    expect(authState.isAuthenticated).toBe(false);
+    expect(authState.user).toBeNull();
     expect(authState.isLoading).toBe(false);
     expect(authState.error).toBeNull();
+  });
+
+  it('should clear Keychain tokens and stay unauthenticated when restoreSessionThunk receives 401', async () => {
+    (keychain.getAuthTokens as jest.Mock).mockResolvedValueOnce({
+      accessToken: 'expired_token',
+      username: 'emilys',
+    });
+    const unauthorizedError = {
+      isAxiosError: true,
+      response: { status: 401 },
+    };
+    (authApi.getCurrentUserApi as jest.Mock).mockRejectedValueOnce(unauthorizedError);
+    (keychain.clearAuthTokens as jest.Mock).mockResolvedValueOnce(true);
+
+    const store = setupStore();
+    await store.dispatch(restoreSessionThunk());
+
+    const authState = store.getState().auth;
+    expect(authState.isAuthenticated).toBe(false);
+    expect(authState.user).toBeNull();
+    expect(authState.isRestoringSession).toBe(false);
+    expect(keychain.clearAuthTokens).toHaveBeenCalled();
   });
 
   it('should handle restoreSessionThunk when token is present', async () => {

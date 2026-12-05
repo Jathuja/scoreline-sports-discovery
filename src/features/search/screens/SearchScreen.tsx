@@ -66,6 +66,7 @@ export const SearchScreen: React.FC = () => {
 
   const [query, setQuery] = useState('');
   const [activeTab, setActiveTab] = useState<SearchTab>('teams');
+  const [isSearchFocused, setIsSearchFocused] = useState(false);
   const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -318,6 +319,8 @@ export const SearchScreen: React.FC = () => {
           renderItem={renderTeamItem}
           contentContainerStyle={styles.list}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          showsVerticalScrollIndicator={false}
         />
       );
     }
@@ -330,6 +333,8 @@ export const SearchScreen: React.FC = () => {
           renderItem={renderLeagueItem}
           contentContainerStyle={styles.list}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          showsVerticalScrollIndicator={false}
         />
       );
     }
@@ -341,11 +346,14 @@ export const SearchScreen: React.FC = () => {
         renderItem={renderPlayerItem}
         contentContainerStyle={styles.list}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        showsVerticalScrollIndicator={false}
       />
     );
   };
 
   const tabs: SearchTab[] = ['teams', 'leagues', 'players'];
+  const hasQuery = query.trim().length > 0;
 
   return (
     <View
@@ -359,22 +367,36 @@ export const SearchScreen: React.FC = () => {
           styles.searchBar,
           {
             backgroundColor: activeTheme.colors.surface,
-            borderColor: activeTheme.colors.border,
+            borderColor: isSearchFocused
+              ? activeTheme.colors.primary
+              : activeTheme.colors.border,
           },
         ]}>
         <Icon
           name="search"
           size={18}
-          color={activeTheme.colors.textSecondary}
+          color={
+            isSearchFocused
+              ? activeTheme.colors.primary
+              : activeTheme.colors.textSecondary
+          }
           style={styles.searchIcon}
         />
         <TextInput
           testID="search-input"
           style={[styles.searchInput, { color: activeTheme.colors.textPrimary }]}
-          placeholder="Search sports..."
-          placeholderTextColor={activeTheme.colors.textSecondary}
+          placeholder="Search teams, leagues, or players..."
+          placeholderTextColor={activeTheme.colors.textTertiary}
           value={query}
           onChangeText={handleQueryChange}
+          onFocus={() => setIsSearchFocused(true)}
+          onBlur={() => setIsSearchFocused(false)}
+          onSubmitEditing={() => {
+            if (debounceTimer.current) {
+              clearTimeout(debounceTimer.current);
+            }
+            runSearch(query, activeTab);
+          }}
           returnKeyType="search"
           autoCorrect={false}
           autoCapitalize="none"
@@ -391,7 +413,12 @@ export const SearchScreen: React.FC = () => {
         )}
       </View>
 
-      <View testID="search-tabs" style={styles.tabs}>
+      <View
+        testID="search-tabs"
+        style={[
+          styles.tabs,
+          { borderBottomColor: activeTheme.colors.border },
+        ]}>
         {tabs.map(tab => {
           const isActive = activeTab === tab;
           return (
@@ -414,13 +441,13 @@ export const SearchScreen: React.FC = () => {
                   },
                 ]}>
                 {tab.charAt(0).toUpperCase() + tab.slice(1)}
-                {tab === 'teams' && searchTeams.length > 0
+                {hasQuery && tab === 'teams' && searchTeams.length > 0
                   ? ` (${searchTeams.length})`
                   : ''}
-                {tab === 'leagues' && searchLeagues.length > 0
+                {hasQuery && tab === 'leagues' && searchLeagues.length > 0
                   ? ` (${searchLeagues.length})`
                   : ''}
-                {tab === 'players' && searchPlayers.length > 0
+                {hasQuery && tab === 'players' && searchPlayers.length > 0
                   ? ` (${searchPlayers.length})`
                   : ''}
               </Text>
@@ -466,6 +493,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     paddingHorizontal: theme.spacing.md,
     marginBottom: theme.spacing.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   tab: {
     flex: 1,

@@ -20,7 +20,7 @@ describe('Root Application & Navigation Integration', () => {
     await waitFor(
       () => {
         expect(
-          getByText('Sign in to your sports discovery account'),
+          getByText('Sign in to discover teams, leagues & players'),
         ).toBeTruthy();
       },
       { timeout: 3000 },

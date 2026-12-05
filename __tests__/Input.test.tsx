@@ -26,7 +26,7 @@ describe('Common Input Component', () => {
   });
 
   it('should toggle secure text entry when password toggle button is pressed', () => {
-    const { getByTestId, getByText } = render(
+    const { getByTestId } = render(
       <Input
         testID="pwd-input"
         label="Password"
@@ -34,14 +34,18 @@ describe('Common Input Component', () => {
       />
     );
 
+    const input = getByTestId('pwd-input');
     const toggleButton = getByTestId('pwd-input-toggle-password');
-    expect(getByText('SHOW')).toBeTruthy();
+    expect(input.props.secureTextEntry).toBe(true);
+    expect(toggleButton.props.accessibilityLabel).toBe('Show password');
 
     fireEvent.press(toggleButton);
-    expect(getByText('HIDE')).toBeTruthy();
+    expect(getByTestId('pwd-input').props.secureTextEntry).toBe(false);
+    expect(toggleButton.props.accessibilityLabel).toBe('Hide password');
 
     fireEvent.press(toggleButton);
-    expect(getByText('SHOW')).toBeTruthy();
+    expect(getByTestId('pwd-input').props.secureTextEntry).toBe(true);
+    expect(toggleButton.props.accessibilityLabel).toBe('Show password');
   });
 
   it('should trigger onChangeText callback on text input', () => {

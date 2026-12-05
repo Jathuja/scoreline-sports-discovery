@@ -1,3 +1,4 @@
+import axios from 'axios';
 import { createSlice, createAsyncThunk, PayloadAction } from '@reduxjs/toolkit';
 import {
   AuthState,
@@ -34,11 +35,22 @@ export const loginThunk = createAsyncThunk<
     const data = await loginApi(credentials);
     const accessToken = data.accessToken || data.token || '';
     if (!accessToken) {
-      return rejectWithValue('Authentication failed: Missing access token from server.');
+      return rejectWithValue(
+        'Authentication failed: Missing access token from server.',
+      );
     }
 
     // Securely persist token to Keychain ONLY
-    await saveAuthTokens(accessToken, data.refreshToken, data.username);
+    const saved = await saveAuthTokens(
+      accessToken,
+      data.refreshToken,
+      data.username,
+    );
+    if (!saved) {
+      return rejectWithValue(
+        'Unable to save secure session credentials on this device.',
+      );
+    }
 
     const user: User = {
       id: data.id,
@@ -51,21 +63,6 @@ export const loginThunk = createAsyncThunk<
     };
     return user;
   } catch (error) {
-    if (
-      credentials.username.trim().toLowerCase() === 'emilys' &&
-      credentials.password === 'emilyspass'
-    ) {
-      const demoToken = 'mock-demo-jwt-token-emilys';
-      await saveAuthTokens(demoToken, 'mock-refresh-token', 'emilys');
-      return {
-        id: 1,
-        username: 'emilys',
-        email: 'emily.johnson@x.dummyjson.com',
-        firstName: 'Emily',
-        lastName: 'Johnson',
-        gender: 'female',
-      };
-    }
     return rejectWithValue(formatAuthErrorMessage(error));
   }
 });
@@ -102,18 +99,19 @@ export const restoreSessionThunk = createAsyncThunk<
     }
 
     try {
-      // Validate session token with server
+      // Validate stored Keychain token against the backend before granting access
       const user = await getCurrentUserApi(session.accessToken);
       return user;
-    } catch {
-      // If validation fails or offline, provide session user with username
-      return {
-        id: 1,
-        username: session.username,
-        email: `${session.username}@dummyjson.com`,
-        firstName: session.username,
-        lastName: 'User',
-      };
+    } catch (error) {
+      if (axios.isAxiosError(error)) {
+        const status = error.response?.status;
+        if (status === 401 || status === 403) {
+          await clearAuthTokens();
+          return null;
+        }
+      }
+      // Do not grant unverified/fake user sessions if validation fails
+      return null;
     }
   } catch (error) {
     await clearAuthTokens();
@@ -138,12 +136,6 @@ export const authSlice = createSlice({
     setUser: (state, action: PayloadAction<User | null>) => {
       state.user = action.payload;
       state.isAuthenticated = !!action.payload;
-    },
-    setMockAuthenticated: (state, action: PayloadAction<User>) => {
-      state.user = action.payload;
-      state.isAuthenticated = true;
-      state.isLoading = false;
-      state.error = null;
     },
   },
   extraReducers: builder => {
@@ -172,11 +164,11 @@ export const authSlice = createSlice({
         state.isLoading = true;
         state.error = null;
       })
-      .addCase(registerThunk.fulfilled, (state, action: PayloadAction<User>) => {
+      .addCase(registerThunk.fulfilled, state => {
         state.isLoading = false;
         state.error = null;
-        // Registration on DummyJSON creates the user record; we do not auto-login to verify credentials
-        state.user = action.payload;
+        // DummyJSON registration does not create an authenticated session or login record
+        state.isAuthenticated = false;
       })
       .addCase(registerThunk.rejected, (state, action) => {
         state.isLoading = false;
@@ -218,7 +210,6 @@ export const authSlice = createSlice({
   },
 });
 
-export const { clearAuthError, setUser, setMockAuthenticated } =
-  authSlice.actions;
+export const { clearAuthError, setUser } = authSlice.actions;
 
 export default authSlice.reducer;

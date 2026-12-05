@@ -5,7 +5,8 @@ import {
   Image,
   Text,
 } from 'react-native';
-import { useRoute, RouteProp } from '@react-navigation/native';
+import { useRoute, RouteProp, useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAppDispatch, useAppSelector } from '../../../store';
 import {
   getPlayerDetailsThunk,
@@ -24,9 +25,11 @@ import {
 } from '../components/DetailsShared';
 
 type PlayerDetailsRouteProp = RouteProp<RootStackParamList, 'PlayerDetails'>;
+type PlayerDetailsNavProp = NativeStackNavigationProp<RootStackParamList>;
 
 export const PlayerDetailsScreen: React.FC = () => {
   const route = useRoute<PlayerDetailsRouteProp>();
+  const navigation = useNavigation<PlayerDetailsNavProp>();
   const dispatch = useAppDispatch();
   const activeTheme = useAppTheme();
   const { selectedPlayer, isLoadingDetails, detailsError } = useAppSelector(
@@ -47,6 +50,12 @@ export const PlayerDetailsScreen: React.FC = () => {
       dispatch(clearSelectedPlayer());
     };
   }, [dispatch, loadDetails]);
+
+  useEffect(() => {
+    if (selectedPlayer?.strPlayer && typeof navigation.setOptions === 'function') {
+      navigation.setOptions({ title: selectedPlayer.strPlayer });
+    }
+  }, [navigation, selectedPlayer?.strPlayer]);
 
   const handleShare = useCallback(async () => {
     try {
@@ -92,6 +101,19 @@ export const PlayerDetailsScreen: React.FC = () => {
   }
 
   const player = selectedPlayer;
+  const cardSurfaceStyle = {
+    backgroundColor: activeTheme.colors.surface,
+    borderColor: activeTheme.colors.border,
+  };
+  const infoRows = [
+    player.strPosition ? { label: 'Position', value: player.strPosition, testID: 'player-position' } : null,
+    player.strTeam ? { label: 'Team', value: player.strTeam, testID: 'player-team' } : null,
+    player.strNationality ? { label: 'Nationality', value: player.strNationality, testID: 'player-nationality' } : null,
+    player.dateBorn ? { label: 'Born', value: player.dateBorn, testID: 'player-dob' } : null,
+    player.strHeight ? { label: 'Height', value: player.strHeight, testID: 'player-height' } : null,
+    player.strWeight ? { label: 'Weight', value: player.strWeight, testID: 'player-weight' } : null,
+    player.strNumber ? { label: 'Number', value: `#${player.strNumber}`, testID: 'player-number' } : null,
+  ].filter((row): row is { label: string; value: string; testID: string } => row !== null);
 
   return (
     <DetailsScrollContainer testID="player-details-screen">
@@ -99,7 +121,10 @@ export const PlayerDetailsScreen: React.FC = () => {
         <Image
           testID="player-thumb"
           source={{ uri: player.strThumb }}
-          style={styles.thumb}
+          style={[
+            styles.thumb,
+            { backgroundColor: activeTheme.colors.surfaceSubtle },
+          ]}
           resizeMode="cover"
         />
       ) : (
@@ -107,9 +132,10 @@ export const PlayerDetailsScreen: React.FC = () => {
           testID="player-thumb-placeholder"
           style={[
             styles.thumbPlaceholder,
-            { backgroundColor: activeTheme.colors.primary },
+            { backgroundColor: `${activeTheme.colors.primary}20` },
           ]}>
-          <Text style={styles.thumbInitial}>
+          <Text
+            style={[styles.thumbInitial, { color: activeTheme.colors.primary }]}>
             {player.strPlayer?.[0]?.toUpperCase() ?? '?'}
           </Text>
         </View>
@@ -127,38 +153,22 @@ export const PlayerDetailsScreen: React.FC = () => {
         isFavourite={isFavourite}
       />
 
-      <View
-        testID="player-info"
-        style={[styles.card, { backgroundColor: activeTheme.colors.surface }]}>
-        {player.strPosition ? (
-          <DetailsInfoRow label="Position" value={player.strPosition} testID="player-position" />
-        ) : null}
-        {player.strTeam ? (
-          <DetailsInfoRow label="Team" value={player.strTeam} testID="player-team" />
-        ) : null}
-        {player.strNationality ? (
-          <DetailsInfoRow
-            label="Nationality"
-            value={player.strNationality}
-            testID="player-nationality"
-          />
-        ) : null}
-        {player.dateBorn ? (
-          <DetailsInfoRow label="Born" value={player.dateBorn} testID="player-dob" />
-        ) : null}
-        {player.strHeight ? (
-          <DetailsInfoRow label="Height" value={player.strHeight} testID="player-height" />
-        ) : null}
-        {player.strWeight ? (
-          <DetailsInfoRow label="Weight" value={player.strWeight} testID="player-weight" />
-        ) : null}
-        {player.strNumber ? (
-          <DetailsInfoRow label="Number" value={`#${player.strNumber}`} testID="player-number" />
-        ) : null}
-      </View>
+      {infoRows.length > 0 ? (
+        <View testID="player-info" style={[styles.card, cardSurfaceStyle]}>
+          {infoRows.map((row, idx) => (
+            <DetailsInfoRow
+              key={row.testID}
+              label={row.label}
+              value={row.value}
+              testID={row.testID}
+              isLast={idx === infoRows.length - 1}
+            />
+          ))}
+        </View>
+      ) : null}
 
       {player.strDescriptionEN ? (
-        <View style={[styles.card, { backgroundColor: activeTheme.colors.surface }]}>
+        <View style={[styles.card, cardSurfaceStyle]}>
           <Text
             style={[styles.cardTitle, { color: activeTheme.colors.textPrimary }]}>
             About
@@ -193,7 +203,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  thumbInitial: { fontSize: 48, fontWeight: '700', color: '#fff' },
+  thumbInitial: { fontSize: 44, fontWeight: '700' },
   name: {
     fontSize: 24,
     fontWeight: '800',
@@ -201,7 +211,8 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing.md,
   },
   card: {
-    borderRadius: 12,
+    borderRadius: theme.layout.borderRadius.md,
+    borderWidth: 1,
     padding: theme.spacing.md,
     marginBottom: theme.spacing.md,
   },
