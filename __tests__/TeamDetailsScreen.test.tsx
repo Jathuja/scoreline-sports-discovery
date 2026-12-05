@@ -140,4 +140,17 @@ describe('TeamDetailsScreen', () => {
     expect(getByText('Team Not Found')).toBeTruthy();
     expect(getByTestId('team-details-empty-action-button')).toBeTruthy();
   });
+
+  it('configures ScrollView with bounded flex container and flexGrow content for long content scrolling', () => {
+    const { getByTestId } = renderScreen();
+    const scrollView = getByTestId('team-details-screen');
+    expect(scrollView.props.showsVerticalScrollIndicator).toBe(true);
+    expect(scrollView.props.nestedScrollEnabled).toBe(true);
+    expect(scrollView.props.keyboardShouldPersistTaps).toBe('handled');
+    expect(scrollView.props.contentContainerStyle).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ flexGrow: 1 }),
+      ]),
+    );
+  });
 });

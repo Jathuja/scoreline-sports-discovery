@@ -142,4 +142,18 @@ describe('LeagueDetailsScreen', () => {
     expect(getByTestId('league-details-empty')).toBeTruthy();
     expect(getByText('League Not Found')).toBeTruthy();
   });
+
+  it('configures ScrollView with flexGrow content and vertical indicator for long content scrolling', () => {
+    const { getByTestId } = render(
+      <Provider store={makeStore()}><LeagueDetailsScreen /></Provider>,
+    );
+    const scrollView = getByTestId('league-details-screen');
+    expect(scrollView.props.showsVerticalScrollIndicator).toBe(true);
+    expect(scrollView.props.nestedScrollEnabled).toBe(true);
+    expect(scrollView.props.contentContainerStyle).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ flexGrow: 1 }),
+      ]),
+    );
+  });
 });

@@ -128,4 +128,18 @@ describe('PlayerDetailsScreen', () => {
     expect(getByTestId('player-details-empty')).toBeTruthy();
     expect(getByText('Player Not Found')).toBeTruthy();
   });
+
+  it('configures ScrollView with flexGrow content and vertical indicator for long content scrolling', () => {
+    const { getByTestId } = render(
+      <Provider store={makeStore()}><PlayerDetailsScreen /></Provider>,
+    );
+    const scrollView = getByTestId('player-details-screen');
+    expect(scrollView.props.showsVerticalScrollIndicator).toBe(true);
+    expect(scrollView.props.nestedScrollEnabled).toBe(true);
+    expect(scrollView.props.contentContainerStyle).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ flexGrow: 1 }),
+      ]),
+    );
+  });
 });
