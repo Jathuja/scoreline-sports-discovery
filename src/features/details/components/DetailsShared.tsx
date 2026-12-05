@@ -1,7 +1,51 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  ScrollView,
+  StyleSheet,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
 import { theme, useAppTheme } from '../../../theme';
+
+export interface DetailsScrollContainerProps {
+  testID: string;
+  children: React.ReactNode;
+}
+
+/** Shared bounded viewport and ScrollView wrapper for detail screens so long content always scrolls smoothly. */
+export const DetailsScrollContainer: React.FC<DetailsScrollContainerProps> = ({
+  testID,
+  children,
+}) => {
+  const activeTheme = useAppTheme();
+  const insets = useSafeAreaInsets();
+
+  return (
+    <View
+      style={[
+        styles.screen,
+        { backgroundColor: activeTheme.colors.background },
+      ]}>
+      <ScrollView
+        testID={testID}
+        style={styles.scrollView}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: theme.spacing.xxl + insets.bottom },
+        ]}
+        showsVerticalScrollIndicator
+        nestedScrollEnabled
+        overScrollMode="always"
+        keyboardShouldPersistTaps="handled"
+        bounces>
+        {children}
+      </ScrollView>
+    </View>
+  );
+};
 
 export interface DetailsActionBarProps {
   onShare: () => void;
@@ -122,6 +166,16 @@ export const DeepLinkBanner: React.FC<DeepLinkBannerProps> = ({ uri }) => {
 };
 
 const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+  },
+  scrollView: {
+    flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
+    padding: theme.spacing.md,
+  },
   actions: {
     flexDirection: 'row',
     justifyContent: 'center',

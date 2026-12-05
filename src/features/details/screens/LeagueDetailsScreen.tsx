@@ -2,7 +2,6 @@ import React, { useCallback, useEffect } from 'react';
 import {
   View,
   StyleSheet,
-  ScrollView,
   Image,
   Text,
   TouchableOpacity,
@@ -22,6 +21,7 @@ import { theme, useAppTheme } from '../../../theme';
 import { LoadingView, ErrorView, EmptyStateView } from '../../../components';
 import { RootStackParamList } from '../../../navigation/types';
 import {
+  DetailsScrollContainer,
   DetailsActionBar,
   DetailsInfoRow,
   DeepLinkBanner,
@@ -100,10 +100,7 @@ export const LeagueDetailsScreen: React.FC = () => {
   const league = selectedLeague;
 
   return (
-    <ScrollView
-      testID="league-details-screen"
-      style={[styles.container, { backgroundColor: activeTheme.colors.background }]}
-      contentContainerStyle={styles.content}>
+    <DetailsScrollContainer testID="league-details-screen">
       {league.strBadge ? (
         <Image
           testID="league-badge"
@@ -252,13 +249,11 @@ export const LeagueDetailsScreen: React.FC = () => {
       ) : null}
 
       <DeepLinkBanner uri={`scoreline://league/${id}`} />
-    </ScrollView>
+    </DetailsScrollContainer>
   );
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  content: { padding: theme.spacing.md, paddingBottom: 48 },
   badge: {
     width: 120,
     height: 120,
