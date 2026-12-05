@@ -28,8 +28,14 @@ export interface RegisterResponse {
 }
 
 export interface LoginCredentials {
-  username: string;
+  email?: string;
+  username?: string;
   password: string;
+}
+
+export interface DummyJsonUsersResponse {
+  users: User[];
+  total?: number;
 }
 
 export interface RegisterCredentials {

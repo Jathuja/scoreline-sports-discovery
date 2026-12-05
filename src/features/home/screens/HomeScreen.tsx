@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   Text,
   Image,
+  ActivityIndicator,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Feather';
@@ -60,14 +61,20 @@ export const HomeScreen: React.FC = () => {
   ];
 
   return (
-    <ScreenContainer testID="home-screen-container">
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+    <ScreenContainer
+      edges={['left', 'right']}
+      noPadding
+      testID="home-screen-container">
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        overScrollMode="always">
         <View style={styles.heroSection}>
           <Typography variant="h1" color="primary">
             Scoreline
           </Typography>
           <Typography variant="body" color="secondary" style={styles.subtitle}>
-            Sports Discovery Mobile Platform
+            Explore teams, competitions, and athletes worldwide
           </Typography>
           <Typography variant="caption" color="tertiary" style={styles.indexBadge}>
             Index Number: 234089P
@@ -143,11 +150,25 @@ export const HomeScreen: React.FC = () => {
                 styles.discoveredSection,
                 { borderTopColor: activeTheme.colors.border },
               ]}>
-              <Typography variant="caption" color="secondary" style={styles.discoveredHeader}>
-                {isSearching
-                  ? `Loading ${selectedSport} leagues...`
-                  : `${selectedSport} Leagues (${searchLeagues.length})`}
-              </Typography>
+              {isSearching ? (
+                <View style={styles.loadingRow} testID="home-leagues-loading">
+                  <ActivityIndicator
+                    size="small"
+                    color={activeTheme.colors.primary}
+                    style={styles.loadingSpinner}
+                  />
+                  <Typography variant="caption" color="secondary">
+                    Loading {selectedSport} leagues...
+                  </Typography>
+                </View>
+              ) : (
+                <Typography
+                  variant="caption"
+                  color="secondary"
+                  style={styles.discoveredHeader}>
+                  {`${selectedSport} Leagues (${searchLeagues.length})`}
+                </Typography>
+              )}
               {!isSearching && searchError ? (
                 <ErrorView
                   testID="home-leagues-error"
@@ -163,14 +184,16 @@ export const HomeScreen: React.FC = () => {
                   message={`No leagues found for ${selectedSport}.`}
                 />
               ) : null}
-              {!isSearching && !searchError &&
-                searchLeagues.slice(0, 6).map(league => (
+              {!isSearching &&
+                !searchError &&
+                searchLeagues.slice(0, 6).map((league, idx, list) => (
                   <TouchableOpacity
                     key={league.idLeague}
                     testID={`home-league-${league.idLeague}`}
                     style={[
                       styles.leagueRow,
                       { borderBottomColor: activeTheme.colors.border },
+                      idx === list.length - 1 && styles.lastRow,
                     ]}
                     onPress={() =>
                       rootNavigation.navigate('LeagueDetails', {
@@ -213,7 +236,8 @@ export const HomeScreen: React.FC = () => {
                           style={[
                             styles.leagueCountry,
                             { color: activeTheme.colors.textSecondary },
-                          ]}>
+                          ]}
+                          numberOfLines={1}>
                           {league.strCountry}
                         </Text>
                       ) : null}
@@ -231,15 +255,15 @@ export const HomeScreen: React.FC = () => {
 
         <View style={cardStyle} testID="home-quick-links-card">
           <Typography variant="h3" style={styles.cardTitle}>
-            Quick Jump (Deep Link Demo)
+            Featured Highlights
           </Typography>
           <Typography variant="caption" color="secondary" style={styles.cardBody}>
-            Test direct detail navigation targets:
+            Jump directly to popular teams and competitions:
           </Typography>
           <View style={styles.quickLinks}>
             <Button
               testID="quick-team-button"
-              title="Arsenal FC (#133604)"
+              title="Arsenal FC"
               icon="shield"
               variant="outline"
               size="sm"
@@ -253,7 +277,7 @@ export const HomeScreen: React.FC = () => {
             />
             <Button
               testID="quick-league-button"
-              title="English Premier League (#4328)"
+              title="English Premier League"
               icon="award"
               variant="outline"
               size="sm"
@@ -327,6 +351,17 @@ const styles = StyleSheet.create({
   },
   discoveredHeader: {
     marginBottom: theme.spacing.sm,
+  },
+  loadingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: theme.spacing.sm,
+  },
+  loadingSpinner: {
+    marginRight: theme.spacing.sm,
+  },
+  lastRow: {
+    borderBottomWidth: 0,
   },
   leagueRow: {
     flexDirection: 'row',

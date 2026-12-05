@@ -54,6 +54,12 @@ export const TeamDetailsScreen: React.FC = () => {
     };
   }, [dispatch, loadDetails]);
 
+  useEffect(() => {
+    if (selectedTeam?.strTeam && typeof navigation.setOptions === 'function') {
+      navigation.setOptions({ title: selectedTeam.strTeam });
+    }
+  }, [navigation, selectedTeam?.strTeam]);
+
   const handleShare = useCallback(async () => {
     try {
       await shareTeam(id, selectedTeam?.strTeam ?? name ?? 'Team');
@@ -101,6 +107,24 @@ export const TeamDetailsScreen: React.FC = () => {
 
   const team = selectedTeam;
   const badgeUri = team.strBadge || team.strTeamBadge;
+  const cardSurfaceStyle = {
+    backgroundColor: activeTheme.colors.surface,
+    borderColor: activeTheme.colors.border,
+  };
+  const infoRows = [
+    team.strLeague ? { label: 'League', value: team.strLeague, testID: 'team-league' } : null,
+    team.strSport ? { label: 'Sport', value: team.strSport, testID: 'team-sport' } : null,
+    team.strStadium ? { label: 'Stadium', value: team.strStadium, testID: 'team-stadium' } : null,
+    team.intStadiumCapacity
+      ? {
+          label: 'Capacity',
+          value: Number(team.intStadiumCapacity).toLocaleString(),
+          testID: 'team-capacity',
+        }
+      : null,
+    team.strCountry ? { label: 'Country', value: team.strCountry, testID: 'team-country' } : null,
+    team.intFormedYear ? { label: 'Founded', value: team.intFormedYear, testID: 'team-founded' } : null,
+  ].filter((row): row is { label: string; value: string; testID: string } => row !== null);
 
   return (
     <DetailsScrollContainer testID="team-details-screen">
@@ -134,44 +158,34 @@ export const TeamDetailsScreen: React.FC = () => {
         isFavourite={isFavourite}
       />
 
-      <View
-        testID="team-info"
-        style={[styles.card, { backgroundColor: activeTheme.colors.surface }]}>
-        {team.strLeague ? (
-          <DetailsInfoRow label="League" value={team.strLeague} testID="team-league" />
-        ) : null}
-        {team.strSport ? (
-          <DetailsInfoRow label="Sport" value={team.strSport} testID="team-sport" />
-        ) : null}
-        {team.strStadium ? (
-          <DetailsInfoRow label="Stadium" value={team.strStadium} testID="team-stadium" />
-        ) : null}
-        {team.intStadiumCapacity ? (
-          <DetailsInfoRow
-            label="Capacity"
-            value={Number(team.intStadiumCapacity).toLocaleString()}
-            testID="team-capacity"
-          />
-        ) : null}
-        {team.strCountry ? (
-          <DetailsInfoRow label="Country" value={team.strCountry} testID="team-country" />
-        ) : null}
-        {team.intFormedYear ? (
-          <DetailsInfoRow label="Founded" value={team.intFormedYear} testID="team-founded" />
-        ) : null}
-      </View>
+      {infoRows.length > 0 ? (
+        <View testID="team-info" style={[styles.card, cardSurfaceStyle]}>
+          {infoRows.map((row, idx) => (
+            <DetailsInfoRow
+              key={row.testID}
+              label={row.label}
+              value={row.value}
+              testID={row.testID}
+              isLast={idx === infoRows.length - 1}
+            />
+          ))}
+        </View>
+      ) : null}
 
       {team.strStadiumThumb ? (
         <Image
           testID="team-stadium-image"
           source={{ uri: team.strStadiumThumb }}
-          style={styles.stadiumImage}
+          style={[
+            styles.stadiumImage,
+            { backgroundColor: activeTheme.colors.surfaceSubtle },
+          ]}
           resizeMode="cover"
         />
       ) : null}
 
       {team.strDescriptionEN ? (
-        <View style={[styles.card, { backgroundColor: activeTheme.colors.surface }]}>
+        <View style={[styles.card, cardSurfaceStyle]}>
           <Text
             style={[styles.cardTitle, { color: activeTheme.colors.textPrimary }]}>
             About
@@ -185,20 +199,19 @@ export const TeamDetailsScreen: React.FC = () => {
       ) : null}
 
       {teamPlayers.length > 0 ? (
-        <View
-          testID="team-roster-card"
-          style={[styles.card, { backgroundColor: activeTheme.colors.surface }]}>
+        <View testID="team-roster-card" style={[styles.card, cardSurfaceStyle]}>
           <Text
             style={[styles.cardTitle, { color: activeTheme.colors.textPrimary }]}>
             Squad Roster ({teamPlayers.length})
           </Text>
-          {teamPlayers.slice(0, 15).map(player => (
+          {teamPlayers.slice(0, 15).map((player, idx, list) => (
             <TouchableOpacity
               key={player.idPlayer}
               testID={`roster-player-${player.idPlayer}`}
               style={[
                 styles.rosterRow,
                 { borderBottomColor: activeTheme.colors.border },
+                idx === list.length - 1 && styles.lastRow,
               ]}
               onPress={() =>
                 navigation.navigate('PlayerDetails', {
@@ -279,7 +292,8 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing.md,
   },
   card: {
-    borderRadius: 12,
+    borderRadius: theme.layout.borderRadius.md,
+    borderWidth: 1,
     padding: theme.spacing.md,
     marginBottom: theme.spacing.md,
   },
@@ -305,6 +319,9 @@ const styles = StyleSheet.create({
     paddingVertical: theme.spacing.sm,
     borderBottomWidth: StyleSheet.hairlineWidth,
     minHeight: theme.layout.touchTargets.minHeight,
+  },
+  lastRow: {
+    borderBottomWidth: 0,
   },
   rosterThumb: {
     width: 36,

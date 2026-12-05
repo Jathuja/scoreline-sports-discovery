@@ -67,7 +67,10 @@ export const DetailsActionBar: React.FC<DetailsActionBarProps> = ({
         testID="share-button"
         style={[
           styles.actionButton,
-          { borderColor: activeTheme.colors.primary },
+          {
+            backgroundColor: activeTheme.colors.surface,
+            borderColor: activeTheme.colors.primary,
+          },
         ]}
         onPress={onShare}
         activeOpacity={0.8}>
@@ -82,8 +85,12 @@ export const DetailsActionBar: React.FC<DetailsActionBarProps> = ({
         testID="favourite-button"
         style={[
           styles.actionButton,
-          { borderColor: activeTheme.colors.primary },
-          isFavourite && { backgroundColor: activeTheme.colors.primary },
+          {
+            backgroundColor: isFavourite
+              ? activeTheme.colors.primary
+              : activeTheme.colors.surface,
+            borderColor: activeTheme.colors.primary,
+          },
         ]}
         onPress={onToggleFavourite}
         activeOpacity={0.8}>
@@ -115,6 +122,7 @@ export const DetailsActionBar: React.FC<DetailsActionBarProps> = ({
 export interface DetailsInfoRowProps {
   label: string;
   value: string;
+  isLast?: boolean;
   testID?: string;
 }
 
@@ -122,6 +130,7 @@ export interface DetailsInfoRowProps {
 export const DetailsInfoRow: React.FC<DetailsInfoRowProps> = ({
   label,
   value,
+  isLast = false,
   testID,
 }) => {
   const activeTheme = useAppTheme();
@@ -131,6 +140,7 @@ export const DetailsInfoRow: React.FC<DetailsInfoRowProps> = ({
       style={[
         styles.infoRow,
         { borderBottomColor: activeTheme.colors.border },
+        isLast && styles.lastInfoRow,
       ]}>
       <Text
         style={[styles.infoLabel, { color: activeTheme.colors.textSecondary }]}>
@@ -155,10 +165,16 @@ export const DeepLinkBanner: React.FC<DeepLinkBannerProps> = ({ uri }) => {
     <View
       style={[
         styles.deepLinkCard,
-        { backgroundColor: activeTheme.colors.surface },
+        {
+          backgroundColor: activeTheme.colors.surface,
+          borderColor: activeTheme.colors.border,
+        },
       ]}>
       <Icon name="link" size={14} color={activeTheme.colors.primary} />
-      <Text style={[styles.deepLinkText, { color: activeTheme.colors.primary }]}>
+      <Text
+        numberOfLines={1}
+        ellipsizeMode="middle"
+        style={[styles.deepLinkText, { color: activeTheme.colors.primary }]}>
         {uri}
       </Text>
     </View>
@@ -199,8 +215,11 @@ const styles = StyleSheet.create({
   infoRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingVertical: 8,
+    paddingVertical: 10,
     borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  lastInfoRow: {
+    borderBottomWidth: 0,
   },
   infoLabel: {
     fontSize: 13,
@@ -218,11 +237,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    borderRadius: 12,
+    borderRadius: theme.layout.borderRadius.md,
+    borderWidth: 1,
     padding: theme.spacing.md,
   },
   deepLinkText: {
     fontSize: 12,
     fontFamily: 'monospace',
+    flexShrink: 1,
   },
 });

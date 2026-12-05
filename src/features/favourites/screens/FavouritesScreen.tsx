@@ -8,20 +8,18 @@ import {
   Image,
 } from 'react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Icon from 'react-native-vector-icons/Feather';
 import { useAppDispatch, useAppSelector } from '../../../store';
 import { loadFavouritesThunk, removeFavouriteThunk } from '../slices/favouritesSlice';
 import { FavouriteItem } from '../../../services/storage';
 import { theme, useAppTheme } from '../../../theme';
 import { LoadingView, EmptyStateView } from '../../../components';
-import { RootStackParamList } from '../../../navigation/types';
-
-type FavNavProp = NativeStackNavigationProp<RootStackParamList>;
+import type { MainTabNavProp, RootStackNavigationProp } from '../../../navigation/types';
 
 export const FavouritesScreen: React.FC = () => {
   const dispatch = useAppDispatch();
-  const navigation = useNavigation<FavNavProp>();
+  const navigation = useNavigation<RootStackNavigationProp>();
+  const tabNavigation = useNavigation<MainTabNavProp>();
   const activeTheme = useAppTheme();
   const { items, isLoading, isLoaded } = useAppSelector(
     state => state.favourites,
@@ -76,16 +74,20 @@ export const FavouritesScreen: React.FC = () => {
               resizeMode="contain"
             />
           ) : (
-            <View
-              style={[
-                styles.badge,
-                styles.badgePlaceholder,
-                { backgroundColor: activeTheme.colors.primary },
-              ]}>
-              <Text style={styles.badgeInitial}>
-                {item.name[0]?.toUpperCase() ?? '?'}
-              </Text>
-            </View>
+              <View
+                style={[
+                  styles.badge,
+                  styles.badgePlaceholder,
+                  { backgroundColor: `${activeTheme.colors.primary}20` },
+                ]}>
+                <Text
+                  style={[
+                    styles.badgeInitial,
+                    { color: activeTheme.colors.primary },
+                  ]}>
+                  {item.name[0]?.toUpperCase() ?? '?'}
+                </Text>
+              </View>
           )}
           <View style={styles.rowText}>
             <Text
@@ -106,10 +108,11 @@ export const FavouritesScreen: React.FC = () => {
         <TouchableOpacity
           testID={`remove-favourite-${item.id}`}
           style={styles.removeButton}
+          accessibilityRole="button"
           accessibilityLabel={`Remove ${item.name}`}
           onPress={() => handleRemove(item.id)}
           hitSlop={activeTheme.layout.hitSlop}>
-          <Icon name="x" size={18} color={activeTheme.colors.textSecondary} />
+          <Icon name="trash-2" size={18} color={activeTheme.colors.textSecondary} />
         </TouchableOpacity>
       </View>
     ),
@@ -127,27 +130,38 @@ export const FavouritesScreen: React.FC = () => {
         styles.container,
         { backgroundColor: activeTheme.colors.background },
       ]}>
-      <View style={styles.header}>
-        <Text
-          style={[styles.headerTitle, { color: activeTheme.colors.textPrimary }]}>
-          My Favourites
-        </Text>
-        {items.length > 0 && (
+      {items.length > 0 ? (
+        <View style={styles.header}>
           <Text
             style={[
-              styles.headerCount,
+              styles.headerTitle,
               { color: activeTheme.colors.textSecondary },
             ]}>
-            {items.length} saved
+            Saved Teams, Leagues & Players
           </Text>
-        )}
-      </View>
+          <View
+            style={[
+              styles.countBadge,
+              { backgroundColor: `${activeTheme.colors.primary}18` },
+            ]}>
+            <Text
+              style={[
+                styles.headerCount,
+                { color: activeTheme.colors.primary },
+              ]}>
+              {items.length} saved
+            </Text>
+          </View>
+        </View>
+      ) : null}
 
       {items.length === 0 ? (
         <EmptyStateView
           testID="favourites-empty"
           title="No Favourites Yet"
-          message="No favourites yet. Search for teams, leagues, or players and tap the heart to save them!"
+          message="Search for teams, leagues, or players and tap Favourite to save them here for quick access."
+          actionText="Explore Sports"
+          onAction={() => tabNavigation.navigate('SearchTab')}
           icon="heart"
         />
       ) : (
@@ -157,6 +171,7 @@ export const FavouritesScreen: React.FC = () => {
           keyExtractor={item => item.id}
           renderItem={renderItem}
           contentContainerStyle={styles.list}
+          showsVerticalScrollIndicator={false}
         />
       )}
     </View>
@@ -169,17 +184,24 @@ const styles = StyleSheet.create({
   },
   header: {
     flexDirection: 'row',
-    alignItems: 'baseline',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    padding: theme.spacing.md,
+    paddingHorizontal: theme.spacing.md,
+    paddingTop: theme.spacing.md,
     paddingBottom: theme.spacing.sm,
   },
   headerTitle: {
-    fontSize: 20,
-    fontWeight: '800',
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  countBadge: {
+    paddingHorizontal: theme.spacing.sm,
+    paddingVertical: theme.spacing.xs,
+    borderRadius: theme.layout.borderRadius.full,
   },
   headerCount: {
-    fontSize: 13,
+    fontSize: 12,
+    fontWeight: '600',
   },
   list: {
     paddingHorizontal: theme.spacing.md,
@@ -188,7 +210,7 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 10,
+    borderRadius: theme.layout.borderRadius.md,
     borderWidth: 1,
     marginBottom: theme.spacing.sm,
     minHeight: theme.layout.touchTargets.minHeight,
@@ -210,9 +232,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   badgeInitial: {
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: '700',
-    color: '#fff',
   },
   rowText: { flex: 1 },
   rowTitle: {

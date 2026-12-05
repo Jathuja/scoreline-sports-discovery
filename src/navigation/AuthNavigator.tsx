@@ -19,7 +19,6 @@ const LoginWrapper: React.FC<LoginProps> = ({ navigation }) => (
 const RegisterWrapper: React.FC<RegisterProps> = ({ navigation }) => (
   <RegisterScreen
     onNavigateToLogin={() => navigation.navigate('Login')}
-    onRegistrationSuccess={() => navigation.navigate('Login')}
   />
 );
 

@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
 import { theme, useAppTheme } from '../theme';
 import { HomeScreen } from '../features/home/screens/HomeScreen';
@@ -29,11 +30,13 @@ const renderProfileIcon = ({ color, size }: { color: string; size: number }) => 
 
 export const TabNavigator: React.FC = () => {
   const activeTheme = useAppTheme();
+  const insets = useSafeAreaInsets();
 
   return (
     <Tab.Navigator
       initialRouteName="HomeTab"
       screenOptions={{
+        headerShadowVisible: false,
         headerStyle: [
           styles.header,
           {
@@ -48,11 +51,14 @@ export const TabNavigator: React.FC = () => {
         ],
         tabBarActiveTintColor: activeTheme.colors.primary,
         tabBarInactiveTintColor: activeTheme.colors.textTertiary,
+        tabBarHideOnKeyboard: true,
         tabBarStyle: [
           styles.tabBar,
           {
             backgroundColor: activeTheme.colors.surface,
             borderTopColor: activeTheme.colors.border,
+            height: 60 + insets.bottom,
+            paddingBottom: Math.max(insets.bottom, theme.spacing.xs),
           },
         ],
         tabBarItemStyle: styles.tabBarItem,
@@ -114,8 +120,6 @@ const styles = StyleSheet.create({
   },
   tabBar: {
     borderTopWidth: 1,
-    height: 64,
-    paddingBottom: theme.spacing.xs,
     paddingTop: theme.spacing.xs,
   },
   tabBarItem: {
