@@ -105,8 +105,10 @@ export const Button: React.FC<BaseButtonProps> = ({
         getSizeStyle(size),
         getContainerVariantStyle(variant),
         disabled && {
-          opacity: 0.5,
-          backgroundColor: activeTheme.colors.border,
+          opacity: 0.55,
+          ...(variant !== 'outline' && variant !== 'ghost'
+            ? { backgroundColor: activeTheme.colors.border }
+            : { borderColor: activeTheme.colors.border }),
         },
         pressed && isInteractive && styles.pressed,
         style,

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Linking } from 'react-native';
+import { Linking, StatusBar } from 'react-native';
 import {
   NavigationContainer,
   DefaultTheme,
@@ -125,14 +125,20 @@ const RootNavigatorContent: React.FC = () => {
   };
 
   return (
-    <NavigationContainer
-      key={isAuthenticated ? 'main-nav' : 'auth-nav'}
-      ref={rootNavigationRef}
-      linking={isAuthenticated ? linking : undefined}
-      theme={navTheme}
-      onReady={flushPendingDeepLink}>
-      {isAuthenticated ? <MainNavigator /> : <AuthNavigator />}
-    </NavigationContainer>
+    <>
+      <StatusBar
+        barStyle={activeTheme.isDark ? 'light-content' : 'dark-content'}
+        backgroundColor={activeTheme.colors.surface}
+      />
+      <NavigationContainer
+        key={isAuthenticated ? 'main-nav' : 'auth-nav'}
+        ref={rootNavigationRef}
+        linking={isAuthenticated ? linking : undefined}
+        theme={navTheme}
+        onReady={flushPendingDeepLink}>
+        {isAuthenticated ? <MainNavigator /> : <AuthNavigator />}
+      </NavigationContainer>
+    </>
   );
 };
 

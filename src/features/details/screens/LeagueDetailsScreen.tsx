@@ -54,6 +54,12 @@ export const LeagueDetailsScreen: React.FC = () => {
     };
   }, [dispatch, loadDetails]);
 
+  useEffect(() => {
+    if (selectedLeague?.strLeague && typeof navigation.setOptions === 'function') {
+      navigation.setOptions({ title: selectedLeague.strLeague });
+    }
+  }, [navigation, selectedLeague?.strLeague]);
+
   const handleShare = useCallback(async () => {
     try {
       await shareLeague(id, selectedLeague?.strLeague ?? name ?? 'League');
@@ -98,6 +104,17 @@ export const LeagueDetailsScreen: React.FC = () => {
   }
 
   const league = selectedLeague;
+  const cardSurfaceStyle = {
+    backgroundColor: activeTheme.colors.surface,
+    borderColor: activeTheme.colors.border,
+  };
+  const infoRows = [
+    league.strSport ? { label: 'Sport', value: league.strSport, testID: 'league-sport' } : null,
+    league.strCountry ? { label: 'Country', value: league.strCountry, testID: 'league-country' } : null,
+    league.strCurrentSeason ? { label: 'Season', value: league.strCurrentSeason, testID: 'league-season' } : null,
+    league.strGender ? { label: 'Gender', value: league.strGender, testID: 'league-gender' } : null,
+    league.intFormedYear ? { label: 'Founded', value: league.intFormedYear, testID: 'league-founded' } : null,
+  ].filter((row): row is { label: string; value: string; testID: string } => row !== null);
 
   return (
     <DetailsScrollContainer testID="league-details-screen">
@@ -131,41 +148,34 @@ export const LeagueDetailsScreen: React.FC = () => {
         isFavourite={isFavourite}
       />
 
-      <View
-        testID="league-info"
-        style={[styles.card, { backgroundColor: activeTheme.colors.surface }]}>
-        {league.strSport ? (
-          <DetailsInfoRow label="Sport" value={league.strSport} testID="league-sport" />
-        ) : null}
-        {league.strCountry ? (
-          <DetailsInfoRow label="Country" value={league.strCountry} testID="league-country" />
-        ) : null}
-        {league.strCurrentSeason ? (
-          <DetailsInfoRow
-            label="Season"
-            value={league.strCurrentSeason}
-            testID="league-season"
-          />
-        ) : null}
-        {league.strGender ? (
-          <DetailsInfoRow label="Gender" value={league.strGender} testID="league-gender" />
-        ) : null}
-        {league.intFormedYear ? (
-          <DetailsInfoRow label="Founded" value={league.intFormedYear} testID="league-founded" />
-        ) : null}
-      </View>
+      {infoRows.length > 0 ? (
+        <View testID="league-info" style={[styles.card, cardSurfaceStyle]}>
+          {infoRows.map((row, idx) => (
+            <DetailsInfoRow
+              key={row.testID}
+              label={row.label}
+              value={row.value}
+              testID={row.testID}
+              isLast={idx === infoRows.length - 1}
+            />
+          ))}
+        </View>
+      ) : null}
 
       {league.strBanner ? (
         <Image
           testID="league-banner"
           source={{ uri: league.strBanner }}
-          style={styles.banner}
+          style={[
+            styles.banner,
+            { backgroundColor: activeTheme.colors.surfaceSubtle },
+          ]}
           resizeMode="cover"
         />
       ) : null}
 
       {league.strDescriptionEN ? (
-        <View style={[styles.card, { backgroundColor: activeTheme.colors.surface }]}>
+        <View style={[styles.card, cardSurfaceStyle]}>
           <Text
             style={[styles.cardTitle, { color: activeTheme.colors.textPrimary }]}>
             About
@@ -179,14 +189,12 @@ export const LeagueDetailsScreen: React.FC = () => {
       ) : null}
 
       {leagueTeams.length > 0 ? (
-        <View
-          testID="league-teams-card"
-          style={[styles.card, { backgroundColor: activeTheme.colors.surface }]}>
+        <View testID="league-teams-card" style={[styles.card, cardSurfaceStyle]}>
           <Text
             style={[styles.cardTitle, { color: activeTheme.colors.textPrimary }]}>
             Teams ({leagueTeams.length})
           </Text>
-          {leagueTeams.map(team => {
+          {leagueTeams.map((team, idx) => {
             const teamBadge = team.strBadge || team.strTeamBadge;
             return (
               <TouchableOpacity
@@ -195,6 +203,7 @@ export const LeagueDetailsScreen: React.FC = () => {
                 style={[
                   styles.teamRow,
                   { borderBottomColor: activeTheme.colors.border },
+                  idx === leagueTeams.length - 1 && styles.lastRow,
                 ]}
                 onPress={() =>
                   navigation.navigate('TeamDetails', {
@@ -276,7 +285,8 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing.md,
   },
   card: {
-    borderRadius: 12,
+    borderRadius: theme.layout.borderRadius.md,
+    borderWidth: 1,
     padding: theme.spacing.md,
     marginBottom: theme.spacing.md,
   },
@@ -299,6 +309,9 @@ const styles = StyleSheet.create({
     paddingVertical: theme.spacing.sm,
     borderBottomWidth: StyleSheet.hairlineWidth,
     minHeight: theme.layout.touchTargets.minHeight,
+  },
+  lastRow: {
+    borderBottomWidth: 0,
   },
   teamBadge: {
     width: 36,
